@@ -72,10 +72,10 @@
     border:2px solid color-mix(in srgb,var(--sec2,#E2367F) 45%,transparent);background:color-mix(in srgb,var(--sec2,#E2367F) 10%,var(--card,#fff));
     color:var(--ink,#1b2140);font:inherit;font-weight:800;font-size:14px}
   .mejores-btn svg{width:18px;height:18px;fill:none;stroke:var(--sec2,#E2367F);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-  .tcm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:14px 0 4px}
+  .tcm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:14px 0 4px}
   .tcm-tile{appearance:none;border:0;cursor:pointer;text-align:left;border-radius:16px;padding:11px 12px;font:inherit;color:#fff;box-shadow:0 3px 0 rgba(0,0,0,.18)}
-  .tcm-tile b{display:block;font-size:26px;line-height:1;font-weight:900}
-  .tcm-tile span{display:block;font-size:12.5px;font-weight:700;margin-top:4px;opacity:.95}
+  .tcm-tile b{display:block;font-size:24px;line-height:1;font-weight:900}
+  .tcm-tile span{display:block;font-size:12px;line-height:1.2;font-weight:700;margin-top:4px;opacity:.95}
   .tcm-tile.ok{background:linear-gradient(160deg,#34C77B,#15803d)}
   .tcm-tile.esp{background:linear-gradient(160deg,#FFB547,#E07B00)}
   .tcm-tile.sin{background:linear-gradient(160deg,#9b97a8,#6b6878)}
@@ -86,18 +86,18 @@
     border:2px solid var(--line,#eee);box-shadow:0 4px 0 color-mix(in srgb,var(--ink,#000) 10%,transparent);transition:transform .12s}
   .tcm-c:hover{transform:translateY(-1px)}
   .tcm-c.ok{border-color:#86d9a8}.tcm-c.esp{border-color:#ffd08a}
-  .tcm-rib{display:flex;align-items:center;gap:8px;padding:8px 14px;font-weight:900;font-size:13.5px;letter-spacing:.02em;color:#fff}
+  .tcm-rib{display:flex;align-items:center;gap:8px;padding:8px 14px;font-weight:900;font-size:13px;letter-spacing:.02em;color:#fff}
   .tcm-c.ok .tcm-rib{background:linear-gradient(90deg,#22B062,#15803d)}
   .tcm-c.esp .tcm-rib{background:linear-gradient(90deg,#F7A531,#E07B00)}
   .tcm-c.sin .tcm-rib{background:#8a869a}
-  .tcm-rib small{margin-left:auto;font-size:12px;font-weight:700;opacity:.95;background:rgba(255,255,255,.22);border-radius:999px;padding:2px 9px}
+  .tcm-rib small{white-space:nowrap;margin-left:auto;font-size:12px;font-weight:700;opacity:.95;background:rgba(255,255,255,.22);border-radius:999px;padding:2px 9px}
   .tcm-top{display:flex;gap:12px;align-items:center;padding:12px 14px 4px}
   .tcm-top .tch-ph{width:72px;height:72px;border-radius:14px}
   .tcm-n{font-weight:800;font-size:15.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .tcm-pp{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 14px 2px}
   .tcm-p{border-radius:14px;padding:9px 11px;background:var(--bg,#f7f4fa);min-width:0}
   .tcm-p small{display:block;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#777)}
-  .tcm-p b{display:block;font-size:20px;font-weight:900;margin:2px 0 1px;white-space:nowrap}
+  .tcm-p b{display:block;font-size:19px;font-weight:900;margin:2px 0 1px;white-space:nowrap}
   .tcm-p em{display:block;font-style:normal;font-size:12.5px;color:var(--muted,#777);line-height:1.3}
   .tcm-p.best{background:color-mix(in srgb,#22B062 13%,var(--card,#fff))}
   .tcm-p.best b{color:#15803d}
@@ -105,7 +105,8 @@
   .tcm-p.hoyok{background:color-mix(in srgb,#22B062 13%,var(--card,#fff))}
   .tcm-p.hoyok b{color:#15803d}
   .tcm-p.hoyup b{color:#be185d}
-  .tcm-tag{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;background:#fde2ee;color:#be185d}
+  .tcm-p.alto b{color:var(--muted,#777);text-decoration:line-through;text-decoration-thickness:2px}
+  .tcm-tag{display:inline-block;white-space:nowrap;margin-top:5px;font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;background:#fde2ee;color:#be185d}
   .tcm-tag.g{background:#dcfce7;color:#15803d}
   .tcm-bar{padding:10px 16px 2px}
   .tcm-bar .tr{position:relative;height:8px;border-radius:999px;background:linear-gradient(90deg,#22B062,#F7C948,#E2367F)}
@@ -305,8 +306,9 @@
       if (m) { dias[m.k] = (dias[m.k] || 0) + 1; tot++; }
     }
     const lider = Object.entries(dias).sort((a, b) => b[1] - a[1])[0];
-    const max = Math.max(...rs.map(v)), nOf = rs.filter(r => r.precio_promo && r.precio_promo < r.precio - 0.5).length;
-    return { min, max, nOf, vent, hoy, fin, actual: fin >= isoDe(dia(hoyIso()) - 1), lider: lider && tiendas.length > 1 ? { k: lider[0], d: lider[1], tot } : null, nT: tiendas.length };
+    const maxR = rs.reduce((a, r) => (v(r) > v(a) ? r : a), rs[0]);
+    const max = v(maxR), nOf = rs.filter(r => r.precio_promo && r.precio_promo < r.precio - 0.5).length;
+    return { min, max, maxR, nOf, vent, hoy, fin, actual: fin >= isoDe(dia(hoyIso()) - 1), lider: lider && tiendas.length > 1 ? { k: lider[0], d: lider[1], tot } : null, nT: tiendas.length };
   }
   const rangoCorto = (a, b) => a === b ? 'el ' + ddmm(a) : 'del ' + ddmm(a) + ' al ' + ddmm(b);
 
@@ -361,7 +363,7 @@
       const hoyOk = a && a.hoy && a.actual, dif = hoyOk ? a.hoy.p / a.min - 1 : null;
       // Cinta de arriba: qué hacer
       const rib = el('div', 'tcm-rib');
-      if (cls === 'ok') rib.append(a.hoy.of ? '🔥 EN OFERTA HOY · COMPRALO' : '✅ BUEN MOMENTO · COMPRALO HOY', el('small', '', 'precio más bajo'));
+      if (cls === 'ok') rib.append(a.hoy.of ? '🔥 EN OFERTA · COMPRALO HOY' : '✅ COMPRALO HOY');
       else if (cls === 'esp') rib.append('⏳ CONVIENE ESPERAR', el('small', '', hoyOk ? '+' + Math.round(dif * 100) + '% hoy' : 'sin precio hoy'));
       else rib.append('🕓 TODAVÍA SIN HISTORIAL');
       const top = el('div', 'tcm-top'); top.append(ph, el('div', 'tcm-n', p.name));
@@ -371,10 +373,19 @@
         const pp = el('div', 'tcm-pp');
         const ph1 = el('div', 'tcm-p ' + (cls === 'ok' ? 'hoyok' : 'hoyup'));
         ph1.append(el('small', '', 'Hoy'), el('b', '', hoyOk ? fmt(a.hoy.p) : '—'), el('em', '', hoyOk ? 'en ' + nom(a.hoy.k) : 'no lo vemos desde el ' + ddmm(a.fin)));
-        if (hoyOk && a.hoy.of) ph1.appendChild(el('span', 'tcm-tag', '🏷️ en oferta'));
-        const ph2 = el('div', 'tcm-p best');
-        ph2.append(el('small', '', 'Mejor precio'), el('b', '', fmt(a.min)), el('em', '', donde(a)));
-        if (a.nOf) ph2.appendChild(el('span', 'tcm-tag g', a.nOf === 1 ? 'estuvo 1 vez en oferta' : 'estuvo ' + a.nOf + ' veces en oferta'));
+        if (hoyOk && a.hoy.of) ph1.appendChild(el('span', 'tcm-tag', 'en oferta'));
+        else if (hoyOk && cls === 'ok') ph1.appendChild(el('span', 'tcm-tag g', 'su precio más bajo'));
+        let ph2;
+        if (cls === 'ok' && a.max > a.min + 0.5) {
+          // Hoy ya es el mejor precio: se muestra cuánto llegó a costar y cuánto se ahorra
+          ph2 = el('div', 'tcm-p alto');
+          ph2.append(el('small', '', 'Llegó a costar'), el('b', '', fmt(a.max)), el('em', '', 'en ' + nom(a.maxR.super) + ' el ' + ddmm(a.maxR.fecha)));
+          ph2.appendChild(el('span', 'tcm-tag g', 'ahorrás ' + fmt(a.max - a.hoy.p)));
+        } else {
+          ph2 = el('div', 'tcm-p best');
+          ph2.append(el('small', '', cls === 'ok' ? 'Siempre a' : 'Mejor precio'), el('b', '', fmt(a.min)), el('em', '', donde(a)));
+          if (a.nOf) ph2.appendChild(el('span', 'tcm-tag g', a.nOf === 1 ? '1 oferta' : a.nOf + ' ofertas'));
+        }
         pp.append(ph1, ph2); c.appendChild(pp);
         // Termómetro: dónde está el precio de hoy entre el más bajo y el más alto
         if (hoyOk && a.max > a.min + 0.5) {
