@@ -287,7 +287,9 @@ async function handler(req, res) {
     { const vistos = new Set(); productos = productos.filter(p => { const k = p.link || p.sku || p.nombre; if (vistos.has(k)) return false; vistos.add(k); return true; }); }
     productos.forEach(p => { delete p.medidas; delete p.categorias; });
     productos.sort((a, b) => (Number(b.exacto) - Number(a.exacto)) || (Number(a.sin_stock) - Number(b.sin_stock)));
-    res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
+    // Caché de Vercel: mil usuarios pidiendo lo mismo = una sola consulta a la tienda. Por código: 3 h (y hasta 12 h
+    // del último precio si la tienda no responde); por nombre: 1 h. Así no saturamos ni nos bloquean.
+    res.setHeader('Cache-Control', ean ? 's-maxage=10800, stale-while-revalidate=43200' : 's-maxage=3600, stale-while-revalidate=21600');
     res.setHeader('X-Version', 'busqueda-4');
     res.statusCode = 200;
     return res.end(JSON.stringify({ ok: true, super: tienda.nombre, buscado_por: buscadoPor, total: productos.length, productos }));
