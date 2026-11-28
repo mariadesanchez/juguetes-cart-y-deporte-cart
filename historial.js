@@ -81,8 +81,9 @@
   .tcm-sec{display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:900;margin:18px 2px 8px;color:var(--ink,#1b2140)}
   .tcm-sec i{font-style:normal;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:color-mix(in srgb,var(--ink,#000) 8%,var(--card,#fff));color:var(--ink,#1b2140)}
   .tcm-c{background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));border-bottom-width:5px;border-radius:18px;
-    padding:12px;margin:0 0 10px;cursor:pointer;display:grid;grid-template-columns:84px 1fr;gap:6px 14px;align-items:start}
-  .tcm-c .tch-ph{width:84px;height:84px;border-radius:14px;grid-row:span 4}
+    padding:12px;margin:0 0 10px;cursor:pointer;display:grid;grid-template-columns:74px 1fr;gap:6px 14px;align-items:start}
+  .tcm-c .tch-ph{width:74px;height:74px;border-radius:14px;grid-row:span 2}
+  .tcm-c > .tcm-pr,.tcm-c > .tcm-w{grid-column:1 / -1}
   .tcm-n{font-weight:800;font-size:15.5px;line-height:1.3}
   .tcm-st{justify-self:start;font-size:12.5px;font-weight:800;border-radius:999px;padding:3px 10px}
   .tcm-st.ok{background:#E8F5D9;color:#4A7A1E}.tcm-st.esp{background:#FFE3EE;color:#D3125F}.tcm-st.sin{background:color-mix(in srgb,var(--ink,#000) 8%,var(--card,#fff));color:var(--muted,#777)}
@@ -94,7 +95,7 @@
   .tcm-v.chico{font-size:15.5px;padding:4px 10px}
   .tcm-w{font-size:13px;color:var(--muted,#777);line-height:1.35}
   .tcm-w b{color:var(--ink,#1b2140)}
-  .tcm-w s{text-decoration-thickness:1.5px}
+  .tcm-w s{text-decoration-thickness:1.5px;white-space:nowrap}
   .tcm-tip{grid-column:1 / -1;border-top:1px dashed var(--line,#ddd);padding-top:8px;margin-top:4px;font-size:13.5px;font-weight:700;line-height:1.45;color:var(--ink,#1b2140)}
   .tcm-more{grid-column:1 / -1;justify-self:end;font-size:13px;font-weight:800;color:var(--grape,#E2367F)}
   .mejores-btn .copa{width:22px;height:22px;stroke:none}
@@ -345,7 +346,7 @@
     };
     const tarjeta = ({ p, a }, cls) => {
       const c = el('div', 'tcm-c'); c.setAttribute('role', 'button'); c.tabIndex = 0;
-      const ph = el('div', 'tch-ph'); if (p.img) { const i = el('img'); i.src = p.img; i.alt = ''; i.loading = 'lazy'; i.onerror = () => { ph.textContent = '🛒'; }; ph.appendChild(i); } else ph.textContent = '🛒';
+      const ph = el('div', 'tch-ph'); if (p.img) { const i = el('img'); i.src = p.img; i.alt = ''; i.onerror = () => { ph.textContent = '🛒'; }; ph.appendChild(i); } else ph.textContent = '🛒';
       const hoyOk = a && a.hoy && a.actual, dif = hoyOk ? a.hoy.p / a.min - 1 : null;
       c.append(ph, el('div', 'tcm-n', p.name));
       const st = el('div', 'tcm-st ' + cls);
