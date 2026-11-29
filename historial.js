@@ -115,6 +115,8 @@
   .tcb-r{font-size:14px;color:var(--muted,#777)}.tcb-r b{color:var(--ink,#1b2140)}
   .tcb-ah{display:inline-block;margin:10px 0 6px;padding:7px 14px;border-radius:12px;font-weight:900;font-size:15.5px;color:#fff;
     background-color:#7CB342;background-image:linear-gradient(#A5D16B,#7CB342);border-bottom:4px solid #5E8F2A}
+  .tcb-li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-top:1px dashed var(--line,#eee);margin-top:6px}
+  .tcb-li b{color:#15803d;white-space:nowrap}[data-theme=dark] .tcb-li b{color:#4ade80}
   .tcb-chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 2px}
   .tcb-chip{appearance:none;font:inherit;cursor:pointer;font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:999px;color:var(--ink,#1b2140);
     background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));border-bottom-width:4px}
@@ -493,38 +495,66 @@
     cuerpo.append(chips, zona);
     const mostrar = k => {
       [...chips.children].forEach(b => b.classList.toggle('on', b.dataset.k === k));
-      const t = porT[k], ahorro = t.tot - t.min, faltan = prods.length - t.filas.length;
+      const t = porT[k], faltan = prods.length - t.filas.length;
+      // 1) En oferta hoy: lo que ahorrás hoy (precio normal − precio de oferta)
+      // 2) Sin oferta hoy: lo que te hubieras ahorrado comprándolo en su mejor precio de los últimos 30 días en esta tienda
+      const ofHoy = [], perdidas = [], sinOf = [];
+      let base = 0;
+      t.filas.forEach(f => {
+        const reg = f.hoyR.precio > 0 ? f.hoyR.precio : f.hoyP, q = f.p.qty;
+        base += reg * q;
+        if (f.hoyR.precio_promo && f.hoyR.precio_promo < f.hoyR.precio - 0.5) ofHoy.push(Object.assign({}, f, { reg, ah: (reg - f.hoyP) * q }));
+        else if (f.hoyP - f.a.min > 0.5) perdidas.push(Object.assign({}, f, { ah: (f.hoyP - f.a.min) * q }));
+        else sinOf.push(f);
+      });
+      const aHoy = ofHoy.reduce((a, f) => a + f.ah, 0), aPerd = perdidas.reduce((a, f) => a + f.ah, 0), aTot = aHoy + aPerd;
+      const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
       zona.innerHTML = '';
       const card = el('div', 'tcb-card');
-      card.appendChild(el('div', 'tcb-t', 'Si hubieras aprovechado todas las ofertas de ' + nom(k)));
-      const tot = el('div', 'tcb-tot'); tot.textContent = fmt(t.min); card.appendChild(tot);
-      const r1 = el('div', 'tcb-r'); r1.append('Tu carrito hoy en ' + nom(k) + ': ', el('b', '', fmt(t.tot))); card.appendChild(r1);
+      card.appendChild(el('div', 'tcb-t', 'Comprando en ' + nom(k) + ' en tiempo y forma'));
+      const tot = el('div', 'tcb-tot'); tot.textContent = fmt(base - aTot); card.appendChild(tot);
+      const r0 = el('div', 'tcb-r'); r0.append('Tu carrito en ' + nom(k) + ' sin ninguna oferta: ', el('b', '', fmt(base))); card.appendChild(r0);
+      const lin = (txt, n, v) => { const r = el('div', 'tcb-li'); r.append(el('span', '', txt + ' (' + plural(n, 'producto', 'productos') + ')'), el('b', '', fmt(v))); return r; };
+      if (ofHoy.length) card.appendChild(lin('🔥 Ahorro con las ofertas de hoy', ofHoy.length, aHoy));
+      if (perdidas.length) card.appendChild(lin('⏰ Ahorro comprando en su mejor día', perdidas.length, aPerd));
       const r2 = el('div', 'tcb-ah');
-      r2.textContent = ahorro > 0.5 ? 'Hubieras ahorrado ' + fmt(ahorro) + ' (' + Math.round(ahorro / t.tot * 100) + '%)' : 'Hoy ya estás pagando los precios más bajos';
+      r2.textContent = aTot > 0.5 ? 'Ahorro total ' + fmt(aTot) + ' (' + Math.round(aTot / base * 100) + '%)' : 'No hubo ofertas para tu lista';
       card.appendChild(r2);
-      card.appendChild(el('div', 'tch-s', t.filas.length + (t.filas.length === 1 ? ' producto' : ' productos') + ', con sus cantidades'
+      card.appendChild(el('div', 'tch-s', plural(t.filas.length, 'producto', 'productos') + ', con sus cantidades'
         + (faltan ? ' · ' + faltan + (faltan === 1 ? ' no está' : ' no están') + ' hoy en ' + nom(k) + ' (no se cuentan)' : '')));
       zona.appendChild(card);
-      zona.appendChild(el('div', 'tcm-sec', 'Dónde ahorrabas más'));
-      t.filas.slice().sort((x, y) => y.ahorro - x.ahorro).forEach(({ p, a, w, hoyR, hoyP, ahorro: ah }) => {
+      const tarjeta = (p, verde, l1txt, l2) => {
         const c = el('div', 'tcb-row'); c.setAttribute('role', 'button'); c.tabIndex = 0;
         const ph = el('div', 'tch-ph'); if (p.img) { const i = el('img'); i.src = p.img; i.alt = ''; i.onerror = () => { ph.textContent = '🛒'; }; ph.appendChild(i); } else ph.textContent = '🛒';
         const b = el('div', 'tcb-b');
         b.appendChild(el('div', 'tcm-n', (p.qty > 1 ? p.qty + ' × ' : '') + p.name));
-        const l1 = el('div', 'tcm-w'); l1.append(el('span', 'tcm-v mejor chico', fmt(a.min)), ' en ', el('b', '', nom(k)), ' ' + (w.a === w.b ? 'el ' + ddmm(w.a) : 'del ' + ddmm(w.a) + ' al ' + ddmm(w.b)));
-        b.appendChild(l1);
-        const l2 = el('div', 'tcm-w'); l2.append('Hoy ', el('b', '', fmt(hoyP)), ' en ' + nom(k));
-        const of = hoyR.precio_promo && hoyR.precio_promo < hoyR.precio - 0.5;
-        if (of) { const pc = Math.round((1 - hoyR.precio_promo / hoyR.precio) * 100), pr = String(hoyR.promo || '').split(' · ')[0].trim();
-          l2.append(' ', el('span', 'tcb-of', (pr && !/^\s*\d+\s*%/.test(pr) ? pr.slice(0, 24) : pc + '% off'))); }
-        if (ah > 0.5) l2.append(' · ', el('span', 'tcm-up', 'ahorrabas ' + fmt(ah))); else l2.append(' · ', el('span', 'tcm-ok', 'hoy es su mejor precio'));
-        b.appendChild(l2);
-        c.append(ph, b);
+        const l1 = el('div', 'tcm-w'); l1.append(el('span', 'tcm-v mejor chico', fmt(verde)), ' en ', el('b', '', nom(k)), ' ' + l1txt);
+        b.append(l1, l2); c.append(ph, b);
         const ir = () => abrir(p.ean, p.name, p.img, volver);
         c.addEventListener('click', ir); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
         zona.appendChild(c);
-      });
-      zona.appendChild(el('div', 'tch-n', 'Precio de hoy de cada producto en ' + nom(k) + ' y su precio más bajo en esa misma tienda en los últimos ' + DIAS + ' días, con la oferta aplicada, por la cantidad de tu lista. Tocá un producto para ver su gráfico.'));
+      };
+      const cartel = r => { const pc = Math.round((1 - r.precio_promo / r.precio) * 100), pr = String(r.promo || '').split(' · ')[0].trim();
+        return el('span', 'tcb-of', pr && !/^\s*\d+\s*%/.test(pr) ? pr.slice(0, 24) : pc + '% off'); };
+      if (ofHoy.length) {
+        const h = el('div', 'tcm-sec', 'En oferta hoy '); h.appendChild(el('i', '', fmt(aHoy))); zona.appendChild(h);
+        ofHoy.sort((x, y) => y.ah - x.ah).forEach(f => {
+          const l2 = el('div', 'tcm-w'); l2.append('Precio normal ', el('s', '', fmt(f.reg)), ' ', cartel(f.hoyR), ' · ', el('span', 'tcm-ok', 'ahorrás ' + fmt(f.ah)));
+          tarjeta(f.p, f.hoyP, 'hoy', l2);
+        });
+      }
+      if (perdidas.length) {
+        const h = el('div', 'tcm-sec', 'Estuvieron más baratos '); h.appendChild(el('i', '', fmt(aPerd))); zona.appendChild(h);
+        perdidas.sort((x, y) => y.ah - x.ah).forEach(f => {
+          const l2 = el('div', 'tcm-w'); l2.append('Hoy ', el('b', '', fmt(f.hoyP)), ' en ' + nom(k), ' · ', el('span', 'tcm-up', 'ahorrabas ' + fmt(f.ah)));
+          tarjeta(f.p, f.a.min, f.w.a === f.w.b ? 'el ' + ddmm(f.w.a) : 'del ' + ddmm(f.w.a) + ' al ' + ddmm(f.w.b), l2);
+        });
+      }
+      if (sinOf.length) {
+        const h = el('div', 'tcm-sec', 'Sin ofertas en ' + DIAS + ' días '); h.appendChild(el('i', '', String(sinOf.length))); zona.appendChild(h);
+        sinOf.forEach(f => { const l2 = el('div', 'tcm-w'); l2.append(el('span', 'tcm-ok', 'hoy está a su mejor precio')); tarjeta(f.p, f.hoyP, 'hoy', l2); });
+      }
+      zona.appendChild(el('div', 'tch-n', 'En oferta hoy: precio normal menos el de la oferta. Estuvieron más baratos: precio de hoy menos su precio más bajo en ' + nom(k) + ' en los últimos ' + DIAS + ' días. Todo por la cantidad de tu lista. Tocá un producto para ver su gráfico.'));
     };
     tiendas.forEach(t => { const b = el('button', 'tcb-chip', nom(t.k)); b.type = 'button'; b.dataset.k = t.k; b.addEventListener('click', () => mostrar(t.k)); chips.appendChild(b); });
     mostrar(tiendas[0].k);
