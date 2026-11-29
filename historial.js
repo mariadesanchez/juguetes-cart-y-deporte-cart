@@ -138,6 +138,9 @@
   .tct-t{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:8px;padding-top:7px;border-top:1.5px dashed #ccc;font-size:11px;font-weight:800}
   .tct-t b{font-size:15px;font-weight:900}.tct.sc .tct-t b{color:#3F7A12}
   .tct-mas{appearance:none;display:block;margin:10px auto 0;font:inherit;font-size:13px;font-weight:800;cursor:pointer;background:none;border:0;color:var(--grape,#E2367F)}
+  .tcb-gh{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:14px 4px 6px;padding:8px 12px;border-radius:12px;
+    background:color-mix(in srgb,var(--grape,#FF2E7E) 8%,var(--card,#fff));font-size:13px;color:var(--muted,#666)}
+  .tcb-gh b{font-size:15px;color:var(--ink,#1b2140)}
   .tcb-chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 2px}
   .tcb-chip{appearance:none;font:inherit;cursor:pointer;font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:999px;color:var(--ink,#1b2140);
     background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));border-bottom-width:4px}
@@ -630,9 +633,14 @@
       }
       if (otras.length) {
         const h = el('div', 'tcm-sec', 'Más baratos en otra tienda '); h.appendChild(el('i', '', fmt(aOtras))); zona.appendChild(h);
-        otras.sort((x, y) => y.ah - x.ah).forEach(f => {
-          const l2 = el('div', 'tcm-w'); l2.append('Hoy ', el('b', '', fmt(f.hoyP)), ' en ' + nom(k) + ' (sin ofertas en ' + DIAS + ' días) · ', el('span', 'tcm-up', 'ahorrabas ' + fmt(f.ah)));
-          tarjeta(f.p, f.o.p, f.o.a === f.o.b ? 'el ' + ddmm(f.o.a) : 'del ' + ddmm(f.o.a) + ' al ' + ddmm(f.o.b), l2, f.o.suc, f.o.k);
+        // Agrupadas por tienda, primero la que más ahorro suma
+        const grupos = new Map(); otras.forEach(f => (grupos.get(f.o.k) || grupos.set(f.o.k, []).get(f.o.k)).push(f));
+        [...grupos.entries()].map(([k2, fs]) => [k2, fs, fs.reduce((a, f) => a + f.ah, 0)]).sort((x, y) => y[2] - x[2]).forEach(([k2, fs, sub]) => {
+          const gh = el('div', 'tcb-gh'); gh.append(el('b', '', '🛒 ' + nom(k2)), el('span', '', plural(fs.length, 'producto', 'productos') + ' · ahorrás ' + fmt(sub))); zona.appendChild(gh);
+          fs.sort((x, y) => y.ah - x.ah).forEach(f => {
+            const l2 = el('div', 'tcm-w'); l2.append('Hoy ', el('b', '', fmt(f.hoyP)), ' en ' + nom(k) + ' (sin ofertas en ' + DIAS + ' días) · ', el('span', 'tcm-up', 'ahorrabas ' + fmt(f.ah)));
+            tarjeta(f.p, f.o.p, f.o.a === f.o.b ? 'el ' + ddmm(f.o.a) : 'del ' + ddmm(f.o.a) + ' al ' + ddmm(f.o.b), l2, f.o.suc, f.o.k);
+          });
         });
       }
       if (sinOf.length) {
