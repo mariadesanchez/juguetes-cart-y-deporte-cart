@@ -99,6 +99,7 @@
   .tcm-tip{grid-column:1 / -1;border-top:1px dashed var(--line,#ddd);padding-top:8px;margin-top:4px;font-size:13.5px;font-weight:700;line-height:1.45;color:var(--ink,#1b2140)}
   .tcm-more{grid-column:1 / -1;justify-self:end;font-size:13px;font-weight:800;color:var(--grape,#E2367F)}
   .mejores-btn .copa{width:22px;height:22px;stroke:none}
+  .bajos-btn{margin-left:6px}
   .tch-back{appearance:none;border:0;background:none;color:var(--sec2,#E2367F);font:inherit;font-weight:800;font-size:13.5px;cursor:pointer;padding:0 0 10px}
   .tcs{margin-top:18px;border-top:2px solid var(--line,#eee);padding-top:12px}
   .tcs-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -106,6 +107,18 @@
   .tch-tab .tcs-best{color:#15803d;font-weight:900}
   .tcs .tch-tab td{white-space:normal}
   .tcs .tch-tab td .tch-s{white-space:nowrap}
+  .tcb-card{margin:14px 0 4px;background:var(--card,#fff);border:3px solid #F5C518;border-radius:18px;padding:14px 16px}
+  .tcb-t{font-weight:800;font-size:15px}
+  .tcb-tot{font-size:30px;font-weight:900;margin:4px 0 6px;color:#15803d}
+  [data-theme=dark] .tcb-tot{color:#4ade80}
+  .tcb-r b,.tcm-w b,.tcm-up,.tcm-ok{white-space:nowrap}
+  .tcb-r{font-size:14px;color:var(--muted,#777)}.tcb-r b{color:var(--ink,#1b2140)}
+  .tcb-ah{display:inline-block;margin:10px 0 6px;padding:7px 14px;border-radius:12px;font-weight:900;font-size:15.5px;color:#fff;
+    background-color:#7CB342;background-image:linear-gradient(#A5D16B,#7CB342);border-bottom:4px solid #5E8F2A}
+  .tcb-row{display:flex;gap:12px;align-items:center;background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));
+    border-bottom-width:5px;border-radius:18px;padding:10px 12px;margin-bottom:9px;cursor:pointer}
+  .tcb-row .tch-ph{width:60px;height:60px}
+  .tcb-b{min-width:0;flex:1;display:grid;gap:4px}
   .tch-tip{position:absolute;pointer-events:none;background:var(--ink,#222);color:var(--card,#fff);font-size:12px;border-radius:8px;padding:5px 8px;white-space:nowrap;transform:translate(-50%,-110%)}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -114,6 +127,7 @@
   const COPA = '<svg class="copa" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><defs><linearGradient id="tcOro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset=".55" stop-color="#F5B921"/><stop offset="1" stop-color="#C98A06"/></linearGradient></defs>'
     + '<path fill="url(#tcOro)" stroke="#A86F00" stroke-width="1.1" stroke-linejoin="round" d="M6 3h12v2h3v2.2a4.3 4.3 0 0 1-3.6 4.2A6 6 0 0 1 13 15.8V18h3.2v3H7.8v-3H11v-2.2a6 6 0 0 1-4.4-4.4A4.3 4.3 0 0 1 3 7.2V5h3V3zm0 4H5v.2c0 .9.5 1.7 1.2 2.1A6.6 6.6 0 0 1 6 8V7zm12 0v1c0 .4 0 .9-.2 1.3.7-.4 1.2-1.2 1.2-2.1V7h-1z"/>'
     + '<path d="M9 5.5v3.2a3 3 0 0 0 1.4 2.5" fill="none" stroke="#FFF6C9" stroke-width="1.3" stroke-linecap="round" opacity=".9"/></svg>';
+  const BAJA = '<svg class="copa" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#22B062"/><path d="M12 6.5v9M8 12l4 4 4-4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>';
   function boton(ean, nombre, img){
     if (!ean || !/^\d{6,14}$/.test(String(ean))) return document.createDocumentFragment();
@@ -420,6 +434,78 @@
     cuerpo.appendChild(el('div', 'tch-n', 'Precio más bajo de los últimos ' + DIAS + ' días entre todas las tiendas donde vimos el producto, con la oferta aplicada. Tocá un producto para ver su gráfico.'));
   }
 
+  // ---------- Todos los precios más bajos: cuánto hubiera costado la lista comprando cada producto en su mejor día y tienda ----------
+  async function todosBajos(items, titulo){
+    cerrar();
+    const prods = [], vistos = new Set();
+    (items || []).forEach(it => { const e = String(it.ean || '').replace(/\D/g, ''); if (/^\d{6,14}$/.test(e) && !vistos.has(e)) { vistos.add(e); prods.push({ ean: e, name: it.name || it.nombre || 'Producto', img: it.img || it.imagen || '', qty: Math.max(1, parseInt(it.qty || it.cantidad, 10) || 1) }); } });
+    const ov = el('div', 'tch-ov'), m = el('div', 'tch-m'); m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    const x = el('button', 'tch-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', cerrar);
+    const hd = el('div'); hd.style.paddingRight = '40px';
+    const tt = el('div', 'tch-t'); tt.innerHTML = BAJA + ' Todos los precios más bajos'; tt.style.display = 'flex'; tt.style.alignItems = 'center'; tt.style.gap = '8px';
+    hd.append(tt, el('div', 'tch-s', (titulo ? titulo + ' · ' : '') + 'últimos ' + DIAS + ' días'));
+    const cuerpo = el('div'); cuerpo.appendChild(el('div', 'tch-msg', 'Buscando el mejor precio de cada producto…'));
+    m.append(x, hd, cuerpo); ov.appendChild(m);
+    ov.addEventListener('click', e => { if (e.target === ov) cerrar(); });
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(ov); abierto = ov;
+    const volver = () => todosBajos(items, titulo);
+    if (!prods.length) { cuerpo.innerHTML = ''; cuerpo.appendChild(el('div', 'tch-msg', 'Esta lista no tiene productos con código de barras.')); return; }
+    const sb = await sesion();
+    if (!sb) { cuerpo.innerHTML = ''; cuerpo.appendChild(el('div', 'tch-msg', 'Ingresá a tu cuenta para ver este cálculo.')); return; }
+    const desde = new Date(Date.now() - DIAS * 864e5).toISOString().slice(0, 10);
+    const clave = prods.map(p => p.ean).join(',');
+    let filas;
+    if (ultMejores && ultMejores.clave === clave && Date.now() - ultMejores.t < 5 * 60e3) filas = ultMejores.filas;
+    else {
+      try { filas = await leerHistorial(sb, prods.map(p => p.ean), desde); } catch (e) { if (abierto === ov) { cuerpo.innerHTML = ''; cuerpo.appendChild(el('div', 'tch-msg', 'No se pudo leer el historial. Probá de nuevo en un rato.')); } return; }
+      ultMejores = { clave, filas, t: Date.now() };
+    }
+    if (abierto !== ov) return;
+    const porE = new Map(); filas.forEach(r => { if (!porE.has(r.ean)) porE.set(r.ean, []); porE.get(r.ean).push(r); });
+    const filasP = [], sinH = [], sinHoy = [];
+    let totMin = 0, totHoy = 0;
+    prods.forEach(p => {
+      const a = analizar(porE.get(p.ean) || []);
+      if (!a) { sinH.push(p); return; }
+      const w = a.vent.slice().sort((x, y) => x.p - y.p || (x.a < y.a ? -1 : 1))[0];
+      const hoy = a.hoy && a.actual ? a.hoy : null;
+      if (!hoy) { sinHoy.push(p); return; }   // sin precio de hoy no se puede comparar: queda fuera de los totales
+      totMin += a.min * p.qty; totHoy += hoy.p * p.qty;
+      filasP.push({ p, a, w, hoy, ahorro: (hoy.p - a.min) * p.qty });
+    });
+    cuerpo.innerHTML = '';
+    if (!filasP.length) { cuerpo.appendChild(el('div', 'tch-msg', 'Todavía no hay suficiente historial de estos productos. Se guarda todos los días desde que están en la lista.')); return; }
+    const ahorro = totHoy - totMin;
+    // Resumen en el estilo de "Tu carrito más conveniente"
+    const card = el('div', 'tcb-card');
+    card.appendChild(el('div', 'tcb-t', 'Comprando cada producto en su mejor día y tienda'));
+    const tot = el('div', 'tcb-tot'); tot.textContent = fmt(totMin); card.appendChild(tot);
+    const r1 = el('div', 'tcb-r'); r1.append('Hoy, en la tienda más barata de cada uno: ', el('b', '', fmt(totHoy))); card.appendChild(r1);
+    const r2 = el('div', 'tcb-ah');
+    r2.textContent = ahorro > 0.5 ? 'Hubieras ahorrado ' + fmt(ahorro) + ' (' + Math.round(ahorro / totHoy * 100) + '%)' : 'Hoy ya estás pagando los precios más bajos';
+    card.appendChild(r2);
+    card.appendChild(el('div', 'tch-s', filasP.length + (filasP.length === 1 ? ' producto' : ' productos') + ', con sus cantidades' + (sinH.length + sinHoy.length ? ' · ' + (sinH.length + sinHoy.length) + ' sin datos suficientes (no se cuentan)' : '')));
+    cuerpo.appendChild(card);
+    cuerpo.appendChild(el('div', 'tcm-sec', 'Dónde ahorrabas más'));
+    filasP.sort((x, y) => y.ahorro - x.ahorro).forEach(({ p, a, w, hoy, ahorro: ah }) => {
+      const c = el('div', 'tcb-row'); c.setAttribute('role', 'button'); c.tabIndex = 0;
+      const ph = el('div', 'tch-ph'); if (p.img) { const i = el('img'); i.src = p.img; i.alt = ''; i.onerror = () => { ph.textContent = '🛒'; }; ph.appendChild(i); } else ph.textContent = '🛒';
+      const b = el('div', 'tcb-b');
+      b.appendChild(el('div', 'tcm-n', (p.qty > 1 ? p.qty + ' × ' : '') + p.name));
+      const l1 = el('div', 'tcm-w'); l1.append(el('span', 'tcm-v mejor chico', fmt(a.min)), ' en ', el('b', '', nom(w.k)), ' ' + (w.a === w.b ? 'el ' + ddmm(w.a) : 'del ' + ddmm(w.a) + ' al ' + ddmm(w.b)));
+      b.appendChild(l1);
+      const l2 = el('div', 'tcm-w'); l2.append('Hoy ', el('b', '', fmt(hoy.p)), ' en ' + nom(hoy.k));
+      if (ah > 0.5) l2.append(' · ', el('span', 'tcm-up', 'ahorrabas ' + fmt(ah))); else l2.append(' · ', el('span', 'tcm-ok', 'hoy es su mejor precio'));
+      b.appendChild(l2);
+      c.append(ph, b);
+      const ir = () => abrir(p.ean, p.name, p.img, volver);
+      c.addEventListener('click', ir); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
+      cuerpo.appendChild(c);
+    });
+    cuerpo.appendChild(el('div', 'tch-n', 'Precio más bajo de cada producto en los últimos ' + DIAS + ' días entre todas las tiendas donde lo vimos online, con la oferta aplicada, por la cantidad de tu lista. Se compara con el precio de hoy en la tienda más barata para ese producto. Tocá un producto para ver su gráfico.'));
+  }
+
   // ---------- Explicación en palabras (y en voz alta) de lo que pasó con el precio ----------
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const fechaL = iso => +iso.slice(8, 10) + ' de ' + MESES[+iso.slice(5, 7) - 1];
@@ -535,8 +621,8 @@
     if (await sesion()) { clearInterval(pendiente); sessionStorage.removeItem('tc-hist'); abrir(p.ean, p.n || 'Producto'); }
   }, 1000);
 
-  window.tcHistorial = { boton, abrir, cerrar, mejores, COPA };
+  window.tcHistorial = { boton, abrir, cerrar, mejores, todosBajos, COPA };
   // Botón "Mejores precios" de las apps: la copa dorada en lugar del ícono de línea
-  const pintarCopa = () => document.querySelectorAll('.mejores-btn').forEach(b => { const v = b.querySelector('svg:not(.copa)'); if (v) v.outerHTML = COPA; });
+  const pintarCopa = () => { document.querySelectorAll('.mejores-btn:not(.bajos-btn)').forEach(b => { const v = b.querySelector('svg:not(.copa)'); if (v) v.outerHTML = COPA; }); document.querySelectorAll('.bajos-btn').forEach(b => { const v = b.querySelector('svg:not(.copa)'); if (v) v.outerHTML = BAJA; }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintarCopa); else pintarCopa();
 })();
