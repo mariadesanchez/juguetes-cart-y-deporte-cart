@@ -100,6 +100,10 @@
   .tcm-more{grid-column:1 / -1;justify-self:end;font-size:13px;font-weight:800;color:var(--grape,#E2367F)}
   .mejores-btn .copa{width:22px;height:22px;stroke:none}
   .tch-back{appearance:none;border:0;background:none;color:var(--sec2,#E2367F);font:inherit;font-weight:800;font-size:13.5px;cursor:pointer;padding:0 0 10px}
+  .tcs{margin-top:18px;border-top:2px solid var(--line,#eee);padding-top:12px}
+  .tcs-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .tcs-h b{font-size:15.5px;font-weight:900}.tcs-h span{font-size:12.5px;color:var(--muted,#777);font-weight:600}
+  .tch-tab td.tcs-best{color:#15803d;font-weight:900}
   .tch-tip{position:absolute;pointer-events:none;background:var(--ink,#222);color:var(--card,#fff);font-size:12px;border-radius:8px;padding:5px 8px;white-space:nowrap;transform:translate(-50%,-110%)}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -145,15 +149,20 @@
     const sb = await sesion();
     if (!sb) { cuerpo.innerHTML = ''; cuerpo.appendChild(el('div', 'tch-msg', 'Ingresá a tu cuenta para ver el historial de precios.')); return; }
     const desde = new Date(Date.now() - DIAS * 864e5).toISOString().slice(0, 10);
-    const { data, error } = await sb.from('historial_precios').select('super,fecha,hasta,precio,precio_promo,promo,nombre')
-      .eq('ean', String(ean)).gte('hasta', desde).order('fecha', { ascending: true }).limit(2000);
+    const [{ data, error }, sepaR] = await Promise.all([
+      sb.from('historial_precios').select('super,fecha,hasta,precio,precio_promo,promo,nombre')
+        .eq('ean', String(ean)).gte('hasta', desde).order('fecha', { ascending: true }).limit(2000),
+      sb.from('sepa_precios').select('cadena,fecha,precio,precio_min,precio_max,promo_precio,promo,sucursales,nombre').eq('ean', String(ean)).then(r => r, () => ({ data: [] })),
+    ]);
+    const sepa = ((sepaR && sepaR.data) || []).filter(r => r.precio > 0 && !FUERA.has(r.cadena));
     if (abierto !== ov) return;
     cuerpo.innerHTML = '';
     if (error) { cuerpo.appendChild(el('div', 'tch-msg', 'No se pudo leer el historial. Probá de nuevo en un rato.')); return; }
     const filas = (data || []).filter(r => (r.precio_promo || r.precio) > 0 && !FUERA.has(r.super));
-    if (!filas.length) { cuerpo.appendChild(el('div', 'tch-msg', 'Todavía no hay historial de este producto. Se empieza a guardar todos los días desde que está en una lista.')); return; }
-    if (!nombre || nombre === 'Producto') { const n = filas[filas.length - 1].nombre; if (n) t.textContent = n; }
-    pintar(cuerpo, filas, desde);
+    if (!filas.length) cuerpo.appendChild(el('div', 'tch-msg', 'Todavía no hay historial online de este producto. Se empieza a guardar todos los días desde que está en una lista.'));
+    if ((!nombre || nombre === 'Producto') && (filas.length || sepa.length)) { const n = filas.length ? filas[filas.length - 1].nombre : sepa[0].nombre; if (n) t.textContent = n; }
+    if (filas.length) pintar(cuerpo, filas, desde);
+    if (sepa.length) pintarSepa(cuerpo, sepa);
   }
 
   function pintar(cuerpo, filas, desde){
@@ -249,6 +258,29 @@
     tab.appendChild(tb); cuerpo.appendChild(tab);
     const desdeTxt = ddmm(ini);
     cuerpo.appendChild(el('div', 'tch-n', `Precios online guardados todos los días desde el ${desdeTxt}. Los puntos marcan los días con oferta. Precio con la oferta aplicada (en promos de “llevando N”, el precio por unidad llevando N).`));
+  }
+
+  // Precio en las sucursales de cada cadena, de la base oficial Precios Claros (SEPA): mediana entre sucursales de CABA y GBA
+  function pintarSepa(cuerpo, rows){
+    const fecha = rows.reduce((a, r) => (r.fecha > a ? r.fecha : a), '');
+    const sec = el('div', 'tcs');
+    const h = el('div', 'tcs-h'); h.append(el('b', '', '📍 Precio en sucursal'), el('span', '', 'Precios Claros · ' + ddmm(fecha)));
+    sec.appendChild(h);
+    const tab = el('table', 'tch-tab'), th = el('tr');
+    ['Cadena', 'Precio', 'Rango', 'Promo'].forEach(x => th.appendChild(el('th', '', x)));
+    const thead = el('thead'); thead.appendChild(th); tab.appendChild(thead);
+    const tb = el('tbody');
+    rows.slice().sort((a, b) => (a.promo_precio || a.precio) - (b.promo_precio || b.precio)).forEach((r, i) => {
+      const tr = el('tr'), td1 = el('td'); td1.appendChild(el('b', '', nom(r.cadena)));
+      td1.appendChild(el('div', 'tch-s', r.sucursales + (r.sucursales === 1 ? ' sucursal' : ' sucursales')));
+      const td2 = el('td', i === 0 ? 'tcs-best' : '', fmt(r.precio));
+      const td3 = el('td', '', r.precio_max > r.precio_min + 0.5 ? fmt(r.precio_min) + ' – ' + fmt(r.precio_max) : '—');
+      const td4 = el('td'); if (r.promo_precio) { td4.appendChild(el('b', '', fmt(r.promo_precio))); if (r.promo) td4.appendChild(el('div', 'tch-s', r.promo)); } else td4.textContent = '—';
+      tr.append(td1, td2, td3, td4); tb.appendChild(tr);
+    });
+    tab.appendChild(tb); sec.appendChild(tab);
+    sec.appendChild(el('div', 'tch-n', 'Precio de lista típico (mediana) en las sucursales de CABA y Gran Buenos Aires, y la mejor promo informada. Puede diferir del precio online. Fuente: Precios Claros – SEPA, Secretaría de Comercio (datos abiertos, CC BY 4.0).'));
+    cuerpo.appendChild(sec);
   }
 
   // ---------- Mejores precios de una lista: para cada producto, el precio más bajo que tuvo, en qué tienda y cuándo ----------
