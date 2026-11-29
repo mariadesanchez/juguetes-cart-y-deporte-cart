@@ -103,7 +103,9 @@
   .tcs{margin-top:18px;border-top:2px solid var(--line,#eee);padding-top:12px}
   .tcs-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .tcs-h b{font-size:15.5px;font-weight:900}.tcs-h span{font-size:12.5px;color:var(--muted,#777);font-weight:600}
-  .tch-tab td.tcs-best{color:#15803d;font-weight:900}
+  .tch-tab .tcs-best{color:#15803d;font-weight:900}
+  .tcs .tch-tab td{white-space:normal}
+  .tcs .tch-tab td .tch-s{white-space:nowrap}
   .tch-tip{position:absolute;pointer-events:none;background:var(--ink,#222);color:var(--card,#fff);font-size:12px;border-radius:8px;padding:5px 8px;white-space:nowrap;transform:translate(-50%,-110%)}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -267,16 +269,20 @@
     const h = el('div', 'tcs-h'); h.append(el('b', '', '📍 Precio en sucursal'), el('span', '', 'Precios Claros · ' + ddmm(fecha)));
     sec.appendChild(h);
     const tab = el('table', 'tch-tab'), th = el('tr');
-    ['Cadena', 'Precio', 'Rango', 'Promo'].forEach(x => th.appendChild(el('th', '', x)));
+    ['Cadena', 'Precio', 'Con promo'].forEach(x => th.appendChild(el('th', '', x)));
     const thead = el('thead'); thead.appendChild(th); tab.appendChild(thead);
     const tb = el('tbody');
-    rows.slice().sort((a, b) => (a.promo_precio || a.precio) - (b.promo_precio || b.precio)).forEach((r, i) => {
+    const efectivo = r => (r.promo_precio && r.promo_precio < r.precio ? r.promo_precio : r.precio);
+    const mejor = Math.min(...rows.map(efectivo));
+    rows.slice().sort((a, b) => a.precio - b.precio).forEach(r => {
       const tr = el('tr'), td1 = el('td'); td1.appendChild(el('b', '', nom(r.cadena)));
       td1.appendChild(el('div', 'tch-s', r.sucursales + (r.sucursales === 1 ? ' sucursal' : ' sucursales')));
-      const td2 = el('td', i === 0 ? 'tcs-best' : '', fmt(r.precio));
-      const td3 = el('td', '', r.precio_max > r.precio_min + 0.5 ? fmt(r.precio_min) + ' – ' + fmt(r.precio_max) : '—');
-      const td4 = el('td'); if (r.promo_precio) { td4.appendChild(el('b', '', fmt(r.promo_precio))); if (r.promo) td4.appendChild(el('div', 'tch-s', r.promo)); } else td4.textContent = '—';
-      tr.append(td1, td2, td3, td4); tb.appendChild(tr);
+      const td2 = el('td', !r.promo_precio && r.precio <= mejor + 0.5 ? 'tcs-best' : '', fmt(r.precio));
+      if (r.precio_max > r.precio_min + 0.5) td2.appendChild(el('div', 'tch-s', fmt(r.precio_min) + '–' + fmt(r.precio_max).replace('$ ', '')));
+      const td3 = el('td');
+      if (r.promo_precio) { td3.appendChild(el('b', r.promo_precio <= mejor + 0.5 ? 'tcs-best' : '', fmt(r.promo_precio))); if (r.promo) td3.appendChild(el('div', 'tch-s', r.promo)); }
+      else td3.textContent = '—';
+      tr.append(td1, td2, td3); tb.appendChild(tr);
     });
     tab.appendChild(tb); sec.appendChild(tab);
     sec.appendChild(el('div', 'tch-n', 'Precio de lista típico (mediana) en las sucursales de CABA y Gran Buenos Aires, y la mejor promo informada. Puede diferir del precio online. Fuente: Precios Claros – SEPA, Secretaría de Comercio (datos abiertos, CC BY 4.0).'));
