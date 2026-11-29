@@ -117,6 +117,9 @@
     background-color:#7CB342;background-image:linear-gradient(#A5D16B,#7CB342);border-bottom:4px solid #5E8F2A}
   .tcb-li{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-top:1px dashed var(--line,#eee);margin-top:6px}
   .tcb-li b{color:#15803d;white-space:nowrap}[data-theme=dark] .tcb-li b{color:#4ade80}
+  .tcb-av{margin:8px 0 6px;padding:9px 12px;border-radius:12px;background:#FFF4E0;border:2px solid #F2C98A;border-bottom-width:4px;color:#7A4500;font-size:13.5px;line-height:1.4}
+  .tcb-av b{display:block;color:#A35F00;font-size:14.5px;margin-bottom:2px}
+  .tcb-chip small{font-size:11.5px;font-weight:700;opacity:.7}
   .tcb-chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 2px}
   .tcb-chip{appearance:none;font:inherit;cursor:pointer;font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:999px;color:var(--ink,#1b2140);
     background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));border-bottom-width:4px}
@@ -512,6 +515,14 @@
       zona.innerHTML = '';
       const card = el('div', 'tcb-card');
       card.appendChild(el('div', 'tcb-t', 'Comprando en ' + nom(k) + ' en tiempo y forma'));
+      if (faltan) {
+        // Aviso bien visible: en esta tienda no está la lista completa
+        const enT = new Set(t.filas.map(f => f.p.ean)), sin = prods.filter(p => !enT.has(p.ean)).map(p => p.name);
+        const av = el('div', 'tcb-av');
+        av.append(el('b', '', '⚠️ Ojo: en ' + nom(k) + ' no están todos los productos de tu lista'),
+          el('div', '', 'Solo están ' + t.filas.length + ' de ' + prods.length + '. Faltan: ' + sin.slice(0, 3).join(', ') + (sin.length > 3 ? ' y ' + (sin.length - 3) + ' más' : '') + '.'));
+        card.appendChild(av);
+      }
       const tot = el('div', 'tcb-tot'); tot.textContent = fmt(base - aTot); card.appendChild(tot);
       const r0 = el('div', 'tcb-r'); r0.append('Tu carrito en ' + nom(k) + ' sin ninguna oferta: ', el('b', '', fmt(base))); card.appendChild(r0);
       const lin = (txt, n, v) => { const r = el('div', 'tcb-li'); r.append(el('span', '', txt + ' (' + plural(n, 'producto', 'productos') + ')'), el('b', '', fmt(v))); return r; };
@@ -520,8 +531,7 @@
       const r2 = el('div', 'tcb-ah');
       r2.textContent = aTot > 0.5 ? 'Ahorro total ' + fmt(aTot) + ' (' + Math.round(aTot / base * 100) + '%)' : 'No hubo ofertas para tu lista';
       card.appendChild(r2);
-      card.appendChild(el('div', 'tch-s', plural(t.filas.length, 'producto', 'productos') + ', con sus cantidades'
-        + (faltan ? ' · ' + faltan + (faltan === 1 ? ' no está' : ' no están') + ' hoy en ' + nom(k) + ' (no se cuentan)' : '')));
+      card.appendChild(el('div', 'tch-s', plural(t.filas.length, 'producto', 'productos') + ', con sus cantidades' + (faltan ? ' (los que faltan no se cuentan)' : '')));
       zona.appendChild(card);
       const tarjeta = (p, verde, l1txt, l2) => {
         const c = el('div', 'tcb-row'); c.setAttribute('role', 'button'); c.tabIndex = 0;
@@ -556,7 +566,7 @@
       }
       zona.appendChild(el('div', 'tch-n', 'En oferta hoy: precio normal menos el de la oferta. Estuvieron más baratos: precio de hoy menos su precio más bajo en ' + nom(k) + ' en los últimos ' + DIAS + ' días. Todo por la cantidad de tu lista. Tocá un producto para ver su gráfico.'));
     };
-    tiendas.forEach(t => { const b = el('button', 'tcb-chip', nom(t.k)); b.type = 'button'; b.dataset.k = t.k; b.addEventListener('click', () => mostrar(t.k)); chips.appendChild(b); });
+    tiendas.forEach(t => { const b = el('button', 'tcb-chip', nom(t.k)); if (t.filas.length < prods.length) b.appendChild(el('small', '', ' ' + t.filas.length + '/' + prods.length)); b.type = 'button'; b.dataset.k = t.k; b.addEventListener('click', () => mostrar(t.k)); chips.appendChild(b); });
     mostrar(tiendas[0].k);
   }
 
