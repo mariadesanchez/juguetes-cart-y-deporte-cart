@@ -5,7 +5,7 @@
 // Links desde el mail: ?hist=<código de barras> abre el modal al entrar (aunque haya que iniciar sesión antes).
 (function(){
   if (window.tcHistorial) return;
-  const DIAS = 90;
+  const DIAS = 30;   // con la inflación, más atrás no sirve como referencia
   // Tiendas con las que ya no trabajamos: su historial viejo no se muestra ni se usa en el análisis
   const FUERA = new Set(['oncity']);
   const NOMBRES = {
