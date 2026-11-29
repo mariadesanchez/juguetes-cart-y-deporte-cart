@@ -115,6 +115,10 @@
   .tcb-r{font-size:14px;color:var(--muted,#777)}.tcb-r b{color:var(--ink,#1b2140)}
   .tcb-ah{display:inline-block;margin:10px 0 6px;padding:7px 14px;border-radius:12px;font-weight:900;font-size:15.5px;color:#fff;
     background-color:#7CB342;background-image:linear-gradient(#A5D16B,#7CB342);border-bottom:4px solid #5E8F2A}
+  .tcb-st{margin:14px 0 4px;font-size:12.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--muted,#777)}
+  .tcb-ti{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed var(--line,#eee);font-size:14.5px}
+  .tcb-tg{color:var(--ink,#1b2140);font-weight:700;white-space:nowrap}.tcb-fa{font-size:12px;color:#A35F00}
+  .tcb-sv{font-weight:900;color:#15803d;white-space:nowrap}[data-theme=dark] .tcb-sv{color:#4ade80}
   .tcb-row{display:flex;gap:12px;align-items:center;background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));
     border-bottom-width:5px;border-radius:18px;padding:10px 12px;margin-bottom:9px;cursor:pointer}
   .tcb-row .tch-ph{width:60px;height:60px}
@@ -346,7 +350,10 @@
     const lider = Object.entries(dias).sort((a, b) => b[1] - a[1])[0];
     const maxR = rs.reduce((a, r) => (v(r) > v(a) ? r : a), rs[0]);
     const max = v(maxR), nOf = rs.filter(r => r.precio_promo && r.precio_promo < r.precio - 0.5).length;
-    return { min, max, maxR, nOf, vent, hoy, fin, actual: fin >= isoDe(dia(hoyIso()) - 1), lider: lider && tiendas.length > 1 ? { k: lider[0], d: lider[1], tot } : null, nT: tiendas.length };
+    // Precio de hoy (o de ayer, si hoy todavía no se guardó) en cada tienda que lo tiene
+    const ayer = isoDe(dia(hoyIso()) - 1), hoyT = {};
+    rs.forEach(r => { if (r.hasta >= ayer) { const p = v(r); if (!(r.super in hoyT) || p < hoyT[r.super]) hoyT[r.super] = p; } });
+    return { min, max, maxR, nOf, vent, hoy, hoyT, fin, actual: fin >= ayer, lider: lider && tiendas.length > 1 ? { k: lider[0], d: lider[1], tot } : null, nT: tiendas.length };
   }
   const rangoCorto = (a, b) => a === b ? 'el ' + ddmm(a) : 'del ' + ddmm(a) + ' al ' + ddmm(b);
 
@@ -476,16 +483,40 @@
     });
     cuerpo.innerHTML = '';
     if (!filasP.length) { cuerpo.appendChild(el('div', 'tch-msg', 'Todavía no hay suficiente historial de estos productos. Se guarda todos los días desde que están en la lista.')); return; }
-    const ahorro = totHoy - totMin;
-    // Resumen en el estilo de "Tu carrito más conveniente"
+    // Cómo compra hoy la mayoría: todo en una sola tienda. Para cada tienda, lo que gastarías hoy
+    // y lo que hubieras pagado por esos mismos productos comprando cada uno en su mejor día y tienda.
+    const porT = {};
+    filasP.forEach(({ p, a }) => Object.entries(a.hoyT || {}).forEach(([k, pr]) => {
+      const t = porT[k] || (porT[k] = { k, tot: 0, min: 0, n: 0 });
+      t.tot += pr * p.qty; t.min += a.min * p.qty; t.n++;
+    }));
+    const tiendas = Object.values(porT).filter(t => t.n >= Math.max(1, Math.ceil(filasP.length * 0.3)))
+      .map(t => Object.assign(t, { ah: t.tot - t.min, pc: t.tot > 0 ? Math.round((t.tot - t.min) / t.tot * 100) : 0 }))
+      .sort((x, y) => (y.n - x.n) || (x.tot - y.tot));
+    const ref = tiendas[0];   // la tienda única más conveniente: la que tiene más productos y, a igualdad, la más barata
     const card = el('div', 'tcb-card');
     card.appendChild(el('div', 'tcb-t', 'Comprando cada producto en su mejor día y tienda'));
     const tot = el('div', 'tcb-tot'); tot.textContent = fmt(totMin); card.appendChild(tot);
-    const r1 = el('div', 'tcb-r'); r1.append('Hoy, en la tienda más barata de cada uno: ', el('b', '', fmt(totHoy))); card.appendChild(r1);
-    const r2 = el('div', 'tcb-ah');
-    r2.textContent = ahorro > 0.5 ? 'Hubieras ahorrado ' + fmt(ahorro) + ' (' + Math.round(ahorro / totHoy * 100) + '%)' : 'Hoy ya estás pagando los precios más bajos';
-    card.appendChild(r2);
-    card.appendChild(el('div', 'tch-s', filasP.length + (filasP.length === 1 ? ' producto' : ' productos') + ', con sus cantidades' + (sinH.length + sinHoy.length ? ' · ' + (sinH.length + sinHoy.length) + ' sin datos suficientes (no se cuentan)' : '')));
+    if (ref && ref.ah > 0.5) {
+      const r2 = el('div', 'tcb-ah'); r2.textContent = 'Ahorrás ' + fmt(ref.ah) + ' (' + ref.pc + '%)'; card.appendChild(r2);
+      const r3 = el('div', 'tcb-r'); r3.append('frente a comprar todo hoy en ', el('b', '', nom(ref.k)), ref.n < filasP.length ? ' (tiene ' + ref.n + ' de ' + filasP.length + ')' : '', ', la tienda única más conveniente para tu lista');
+      card.appendChild(r3);
+    }
+    if (tiendas.length) {
+      card.appendChild(el('div', 'tcb-st', 'Si hoy comprás todo en una sola tienda'));
+      tiendas.forEach(t => {
+        const f = el('div', 'tcb-ti');
+        const iz = el('div'); iz.append(el('b', '', nom(t.k)), ' ', el('span', 'tcb-tg', fmt(t.tot)));
+        if (t.n < filasP.length) iz.appendChild(el('div', 'tcb-fa', 'Tiene ' + t.n + ' de ' + filasP.length + ' productos'));
+        const de = el('div', 'tcb-sv', t.ah > 0.5 ? 'ahorrás ' + fmt(t.ah) + ' (' + t.pc + '%)' : 'ya es lo mejor');
+        f.append(iz, de); card.appendChild(f);
+      });
+    }
+    const r1 = el('div', 'tcb-r'); r1.style.marginTop = '10px';
+    r1.append('Hoy, cada producto en su tienda más barata: ', el('b', '', fmt(totHoy)), totHoy - totMin > 0.5 ? ' (' + fmt(totHoy - totMin) + ' más)' : '');
+    card.appendChild(r1);
+    card.appendChild(el('div', 'tch-s', filasP.length + (filasP.length === 1 ? ' producto' : ' productos') + ', con sus cantidades' + (sinH.length + sinHoy.length ? ' · ' + (sinH.length + sinHoy.length) + ' sin datos suficientes (no se cuentan)' : '')
+      + '. Si una tienda no tiene algún producto, se compara solo con los que sí tiene.'));
     cuerpo.appendChild(card);
     cuerpo.appendChild(el('div', 'tcm-sec', 'Dónde ahorrabas más'));
     filasP.sort((x, y) => y.ahorro - x.ahorro).forEach(({ p, a, w, hoy, ahorro: ah }) => {
@@ -503,7 +534,7 @@
       c.addEventListener('click', ir); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
       cuerpo.appendChild(c);
     });
-    cuerpo.appendChild(el('div', 'tch-n', 'Precio más bajo de cada producto en los últimos ' + DIAS + ' días entre todas las tiendas donde lo vimos online, con la oferta aplicada, por la cantidad de tu lista. Se compara con el precio de hoy en la tienda más barata para ese producto. Tocá un producto para ver su gráfico.'));
+    cuerpo.appendChild(el('div', 'tch-n', 'Precio más bajo de cada producto en los últimos ' + DIAS + ' días entre todas las tiendas donde lo vimos online, con la oferta aplicada, por la cantidad de tu lista. Arriba, lo que pagarías hoy comprando toda la lista en una sola tienda. Tocá un producto para ver su gráfico.'));
   }
 
   // ---------- Explicación en palabras (y en voz alta) de lo que pasó con el precio ----------
