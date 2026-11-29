@@ -528,6 +528,7 @@
       const lin = (txt, n, v) => { const r = el('div', 'tcb-li'); r.append(el('span', '', txt + ' (' + plural(n, 'producto', 'productos') + ')'), el('b', '', fmt(v))); return r; };
       if (ofHoy.length) card.appendChild(lin('🔥 Ahorro con las ofertas de hoy', ofHoy.length, aHoy));
       if (perdidas.length) card.appendChild(lin('⏰ Ahorro comprando en su mejor día', perdidas.length, aPerd));
+      if (sinOf.length) { const r = lin('✅ Ya están a su mejor precio, sin ofertas en ' + DIAS + ' días', sinOf.length, 0); r.lastChild.textContent = '—'; card.appendChild(r); }
       const r2 = el('div', 'tcb-ah');
       r2.textContent = aTot > 0.5 ? 'Ahorro total ' + fmt(aTot) + ' (' + Math.round(aTot / base * 100) + '%)' : 'No hubo ofertas para tu lista';
       card.appendChild(r2);
