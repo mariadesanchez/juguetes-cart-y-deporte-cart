@@ -314,6 +314,7 @@
     ['Cadena', 'Precio', 'Con promo'].forEach(x => th.appendChild(el('th', '', x)));
     const thead = el('thead'); thead.appendChild(th); tab.appendChild(thead);
     const tb = el('tbody');
+    rows.forEach(sepaFix);
     const efectivo = r => (r.promo_precio && r.promo_precio < r.precio ? r.promo_precio : r.precio);
     const mejor = Math.min(...rows.map(efectivo));
     rows.slice().sort((a, b) => a.precio - b.precio).forEach(r => {
@@ -501,7 +502,7 @@
           const { data, error } = await sb.from('sepa_historial').select('ean,cadena,fecha,precio,promo_precio,promo').in('ean', eansP.slice(i, i + 25)).gte('fecha', desde).order('fecha').range(off, off + 999);
           if (error) throw error;
           (data || []).forEach(r => {
-            if (FUERA.has(r.cadena)) return;
+            if (FUERA.has(r.cadena)) return; sepaFix(r);
             const p = Math.min(r.precio || Infinity, r.promo_precio || Infinity); if (!isFinite(p) || p <= 0) return;
             const k = r.ean + '|' + r.cadena, m = sepaMin.get(k);
             if (!m || p < m.p - 0.5) sepaMin.set(k, { p, a: r.fecha, b: r.fecha, promo: r.promo_precio && r.promo_precio < (r.precio || Infinity) - 0.5 ? (r.promo || '') : '' });
@@ -552,17 +553,19 @@
         else sinOf.push(f);
       });
       // Los que en esta tienda nunca estuvieron en oferta: ¿en otra tienda estuvieron más baratos? (online o en sucursal, últimos 30 días)
+      const SUPERS = new Set(['coto', 'carrefour', 'changomas', 'vea', 'jumbo', 'disco', 'dia']);
+      const mismoRubro = k2 => SUPERS.has(k) === SUPERS.has(k2);
       const mejorOtra = f => {
         let best = null;
         const rs = porE.get(f.p.ean) || [];
-        [...new Set(rs.map(r => r.super))].filter(k2 => k2 !== k && !FUERA.has(k2)).forEach(k2 => {
+        [...new Set(rs.map(r => r.super))].filter(k2 => k2 !== k && !FUERA.has(k2) && mismoRubro(k2)).forEach(k2 => {
           const rk = rs.filter(r => r.super === k2 && v(r) > 0); if (!rk.length) return;
           const a2 = analizar(rk), w2 = a2.vent.slice().sort((x, y) => x.p - y.p || (x.a < y.a ? -1 : 1))[0];
           if (!best || a2.min < best.p - 0.5) best = { k: k2, p: a2.min, a: w2.a, b: w2.b, suc: null };
         });
         sepaMin.forEach((m, key) => {
           const [e, k2] = key.split('|');
-          if (e === f.p.ean && k2 !== k && (!best || m.p < best.p - 0.5)) best = { k: k2, p: m.p, a: m.a, b: m.b, suc: m };
+          if (e === f.p.ean && k2 !== k && mismoRubro(k2) && (!best || m.p < best.p - 0.5)) best = { k: k2, p: m.p, a: m.a, b: m.b, suc: m };
         });
         return best && best.p < f.hoyP - 0.5 ? best : null;
       };
@@ -643,6 +646,19 @@
   }
 
 
+
+  // Precios Claros: algunas cadenas (Carrefour) informan en "precio con promo" el MONTO DEL DESCUENTO y no el precio final
+  // (7.600 con 20% off figura como 1.520). Si la "promo" es menos del 40% del precio, se toma como descuento.
+  // La leyenda se acorta a lo que le sirve al usuario (2x1, 2da al 70%, 20% off…).
+  function sepaFix(r) {
+    if (!r || !(r.precio > 0) || !(r.promo_precio > 0)) return r;
+    if (r.promo_precio < r.precio * 0.4) r.promo_precio = r.precio - r.promo_precio;
+    if (!(r.promo_precio < r.precio - 0.5)) { r.promo_precio = null; r.promo = ''; return r; }
+    const pc = Math.round((1 - r.promo_precio / r.precio) * 100), t = String(r.promo || '');
+    const m = t.match(/\d+\s*x\s*\d+|\d+\s*%[^.,;-]{0,22}|\d\s*(?:da|°|º)\s*(?:unidad\s*)?al\s*\d+\s*%/i);
+    r.promo = m ? m[0].trim() : pc + '% off';
+    return r;
+  }
   // ---------- Simulación: compra habitual (todo un mismo día) vs Super Cart (cada producto en su mejor día) ----------
   const DSEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'], DCORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   const diaSem = d => new Date(d * 864e5).getUTCDay();
@@ -670,7 +686,7 @@
       for (let i = 0; i < prods.length; i += 25) for (let off = 0; off < 20000; off += 1000) {
         const { data, error } = await sb.from('sepa_historial').select('ean,cadena,fecha,precio,promo_precio,promo').in('ean', prods.slice(i, i + 25).map(p => p.ean)).gte('fecha', desde).order('fecha').range(off, off + 999);
         if (error) break;
-        sepa.push(...(data || []).filter(r => !FUERA.has(r.cadena)));
+        sepa.push(...(data || []).filter(r => !FUERA.has(r.cadena)).map(sepaFix));
         if (!data || data.length < 1000) break;
       }
     } catch (e) { if (abierto === ov) msg('No se pudo leer el historial. Probá de nuevo en un rato.'); return; }
