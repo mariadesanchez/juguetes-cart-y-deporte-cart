@@ -649,9 +649,11 @@
 
   // Precios Claros: algunas cadenas (Carrefour) informan en "precio con promo" el MONTO DEL DESCUENTO y no el precio final
   // (7.600 con 20% off figura como 1.520). Si la "promo" es menos del 40% del precio, se toma como descuento.
-  // La leyenda se acorta a lo que le sirve al usuario (2x1, 2da al 70%, 20% off…).
+  // Se descartan las promos de una sucursal puntual. La leyenda se acorta a lo que le sirve al usuario (2x1, 2da al 70%, 20% off…).
   function sepaFix(r) {
     if (!r || !(r.precio > 0) || !(r.promo_precio > 0)) return r;
+    // Promos de una sucursal puntual (liquidación por cierre, reapertura, "sucursales indicadas"): no las consigue cualquiera
+    if (/liquidaci|cierre|reapertura|sucursal(es)?\s+indicad|exclusiv\w*\s+(en\s+)?sucursal/i.test(String(r.promo || ''))) { r.promo_precio = null; r.promo = ''; return r; }
     if (r.promo_precio < r.precio * 0.4) r.promo_precio = r.precio - r.promo_precio;
     if (!(r.promo_precio < r.precio - 0.5)) { r.promo_precio = null; r.promo = ''; return r; }
     const pc = Math.round((1 - r.promo_precio / r.precio) * 100), t = String(r.promo || '');
