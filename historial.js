@@ -115,6 +115,11 @@
   .tcb-r{font-size:14px;color:var(--muted,#777)}.tcb-r b{color:var(--ink,#1b2140)}
   .tcb-ah{display:inline-block;margin:10px 0 6px;padding:7px 14px;border-radius:12px;font-weight:900;font-size:15.5px;color:#fff;
     background-color:#7CB342;background-image:linear-gradient(#A5D16B,#7CB342);border-bottom:4px solid #5E8F2A}
+  .tcb-chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 2px}
+  .tcb-chip{appearance:none;font:inherit;cursor:pointer;font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:999px;color:var(--ink,#1b2140);
+    background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));border-bottom-width:4px}
+  .tcb-chip.on{background:var(--grape,#FF2E7E);border-color:#C81D62;color:#fff}
+  .tcb-of{display:inline-block;padding:1px 8px;border-radius:8px;background:#FF2E7E;color:#fff;font-size:12px;font-weight:800;white-space:nowrap}
   .tcb-row{display:flex;gap:12px;align-items:center;background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));
     border-bottom-width:5px;border-radius:18px;padding:10px 12px;margin-bottom:9px;cursor:pointer}
   .tcb-row .tch-ph{width:60px;height:60px}
@@ -463,47 +468,66 @@
     }
     if (abierto !== ov) return;
     const porE = new Map(); filas.forEach(r => { if (!porE.has(r.ean)) porE.set(r.ean, []); porE.get(r.ean).push(r); });
-    const filasP = [], sinH = [], sinHoy = [];
-    let totMin = 0, totHoy = 0;
+    const v = r => (r.precio_promo && r.precio_promo < r.precio - 0.5 ? r.precio_promo : r.precio);
+    const ayer = isoDe(dia(hoyIso()) - 1);
+    // Por tienda: precio de hoy de cada producto y su precio más bajo en esa misma tienda en los últimos 30 días
+    const porT = {};
     prods.forEach(p => {
-      const a = analizar(porE.get(p.ean) || []);
-      if (!a) { sinH.push(p); return; }
-      const w = a.vent.slice().sort((x, y) => x.p - y.p || (x.a < y.a ? -1 : 1))[0];
-      const hoy = a.hoy && a.actual ? a.hoy : null;
-      if (!hoy) { sinHoy.push(p); return; }   // sin precio de hoy no se puede comparar: queda fuera de los totales
-      totMin += a.min * p.qty; totHoy += hoy.p * p.qty;
-      filasP.push({ p, a, w, hoy, ahorro: (hoy.p - a.min) * p.qty });
+      const rs = porE.get(p.ean) || [], ks = [...new Set(rs.map(r => r.super))];
+      ks.forEach(k => {
+        const rk = rs.filter(r => r.super === k && v(r) > 0);
+        const hoyR = rk.filter(r => r.hasta >= ayer).sort((a, b) => v(a) - v(b))[0];
+        if (!hoyR) return;   // hoy no lo vemos en esa tienda
+        const a = analizar(rk);
+        const t = porT[k] || (porT[k] = { k, filas: [], tot: 0, min: 0 });
+        const w = a.vent.slice().sort((x, y) => x.p - y.p || (x.a < y.a ? -1 : 1))[0];
+        t.filas.push({ p, a, w, hoyR, hoyP: v(hoyR), ahorro: (v(hoyR) - a.min) * p.qty });
+        t.tot += v(hoyR) * p.qty; t.min += a.min * p.qty;
+      });
     });
+    const tiendas = Object.values(porT).sort((x, y) => (y.filas.length - x.filas.length) || (x.tot - y.tot));
     cuerpo.innerHTML = '';
-    if (!filasP.length) { cuerpo.appendChild(el('div', 'tch-msg', 'Todavía no hay suficiente historial de estos productos. Se guarda todos los días desde que están en la lista.')); return; }
-    const ahorro = totHoy - totMin;
-    // Resumen en el estilo de "Tu carrito más conveniente"
-    const card = el('div', 'tcb-card');
-    card.appendChild(el('div', 'tcb-t', 'Comprando cada producto en su mejor día y tienda'));
-    const tot = el('div', 'tcb-tot'); tot.textContent = fmt(totMin); card.appendChild(tot);
-    const r1 = el('div', 'tcb-r'); r1.append('Hoy, en la tienda más barata de cada uno: ', el('b', '', fmt(totHoy))); card.appendChild(r1);
-    const r2 = el('div', 'tcb-ah');
-    r2.textContent = ahorro > 0.5 ? 'Hubieras ahorrado ' + fmt(ahorro) + ' (' + Math.round(ahorro / totHoy * 100) + '%)' : 'Hoy ya estás pagando los precios más bajos';
-    card.appendChild(r2);
-    card.appendChild(el('div', 'tch-s', filasP.length + (filasP.length === 1 ? ' producto' : ' productos') + ', con sus cantidades' + (sinH.length + sinHoy.length ? ' · ' + (sinH.length + sinHoy.length) + ' sin datos suficientes (no se cuentan)' : '')));
-    cuerpo.appendChild(card);
-    cuerpo.appendChild(el('div', 'tcm-sec', 'Dónde ahorrabas más'));
-    filasP.sort((x, y) => y.ahorro - x.ahorro).forEach(({ p, a, w, hoy, ahorro: ah }) => {
-      const c = el('div', 'tcb-row'); c.setAttribute('role', 'button'); c.tabIndex = 0;
-      const ph = el('div', 'tch-ph'); if (p.img) { const i = el('img'); i.src = p.img; i.alt = ''; i.onerror = () => { ph.textContent = '🛒'; }; ph.appendChild(i); } else ph.textContent = '🛒';
-      const b = el('div', 'tcb-b');
-      b.appendChild(el('div', 'tcm-n', (p.qty > 1 ? p.qty + ' × ' : '') + p.name));
-      const l1 = el('div', 'tcm-w'); l1.append(el('span', 'tcm-v mejor chico', fmt(a.min)), ' en ', el('b', '', nom(w.k)), ' ' + (w.a === w.b ? 'el ' + ddmm(w.a) : 'del ' + ddmm(w.a) + ' al ' + ddmm(w.b)));
-      b.appendChild(l1);
-      const l2 = el('div', 'tcm-w'); l2.append('Hoy ', el('b', '', fmt(hoy.p)), ' en ' + nom(hoy.k));
-      if (ah > 0.5) l2.append(' · ', el('span', 'tcm-up', 'ahorrabas ' + fmt(ah))); else l2.append(' · ', el('span', 'tcm-ok', 'hoy es su mejor precio'));
-      b.appendChild(l2);
-      c.append(ph, b);
-      const ir = () => abrir(p.ean, p.name, p.img, volver);
-      c.addEventListener('click', ir); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
-      cuerpo.appendChild(c);
-    });
-    cuerpo.appendChild(el('div', 'tch-n', 'Precio más bajo de cada producto en los últimos ' + DIAS + ' días entre todas las tiendas donde lo vimos online, con la oferta aplicada, por la cantidad de tu lista. Se compara con el precio de hoy en la tienda más barata para ese producto. Tocá un producto para ver su gráfico.'));
+    if (!tiendas.length) { cuerpo.appendChild(el('div', 'tch-msg', 'Todavía no hay suficiente historial de estos productos. Se guarda todos los días desde que están en la lista.')); return; }
+    // Botones para elegir la tienda (arranca en la que tiene más productos de la lista)
+    const chips = el('div', 'tcb-chips'), zona = el('div');
+    cuerpo.append(chips, zona);
+    const mostrar = k => {
+      [...chips.children].forEach(b => b.classList.toggle('on', b.dataset.k === k));
+      const t = porT[k], ahorro = t.tot - t.min, faltan = prods.length - t.filas.length;
+      zona.innerHTML = '';
+      const card = el('div', 'tcb-card');
+      card.appendChild(el('div', 'tcb-t', 'Si hubieras aprovechado todas las ofertas de ' + nom(k)));
+      const tot = el('div', 'tcb-tot'); tot.textContent = fmt(t.min); card.appendChild(tot);
+      const r1 = el('div', 'tcb-r'); r1.append('Tu carrito hoy en ' + nom(k) + ': ', el('b', '', fmt(t.tot))); card.appendChild(r1);
+      const r2 = el('div', 'tcb-ah');
+      r2.textContent = ahorro > 0.5 ? 'Hubieras ahorrado ' + fmt(ahorro) + ' (' + Math.round(ahorro / t.tot * 100) + '%)' : 'Hoy ya estás pagando los precios más bajos';
+      card.appendChild(r2);
+      card.appendChild(el('div', 'tch-s', t.filas.length + (t.filas.length === 1 ? ' producto' : ' productos') + ', con sus cantidades'
+        + (faltan ? ' · ' + faltan + (faltan === 1 ? ' no está' : ' no están') + ' hoy en ' + nom(k) + ' (no se cuentan)' : '')));
+      zona.appendChild(card);
+      zona.appendChild(el('div', 'tcm-sec', 'Dónde ahorrabas más'));
+      t.filas.slice().sort((x, y) => y.ahorro - x.ahorro).forEach(({ p, a, w, hoyR, hoyP, ahorro: ah }) => {
+        const c = el('div', 'tcb-row'); c.setAttribute('role', 'button'); c.tabIndex = 0;
+        const ph = el('div', 'tch-ph'); if (p.img) { const i = el('img'); i.src = p.img; i.alt = ''; i.onerror = () => { ph.textContent = '🛒'; }; ph.appendChild(i); } else ph.textContent = '🛒';
+        const b = el('div', 'tcb-b');
+        b.appendChild(el('div', 'tcm-n', (p.qty > 1 ? p.qty + ' × ' : '') + p.name));
+        const l1 = el('div', 'tcm-w'); l1.append(el('span', 'tcm-v mejor chico', fmt(a.min)), ' en ', el('b', '', nom(k)), ' ' + (w.a === w.b ? 'el ' + ddmm(w.a) : 'del ' + ddmm(w.a) + ' al ' + ddmm(w.b)));
+        b.appendChild(l1);
+        const l2 = el('div', 'tcm-w'); l2.append('Hoy ', el('b', '', fmt(hoyP)), ' en ' + nom(k));
+        const of = hoyR.precio_promo && hoyR.precio_promo < hoyR.precio - 0.5;
+        if (of) { const pc = Math.round((1 - hoyR.precio_promo / hoyR.precio) * 100), pr = String(hoyR.promo || '').split(' · ')[0].trim();
+          l2.append(' ', el('span', 'tcb-of', (pr && !/^\s*\d+\s*%/.test(pr) ? pr.slice(0, 24) : pc + '% off'))); }
+        if (ah > 0.5) l2.append(' · ', el('span', 'tcm-up', 'ahorrabas ' + fmt(ah))); else l2.append(' · ', el('span', 'tcm-ok', 'hoy es su mejor precio'));
+        b.appendChild(l2);
+        c.append(ph, b);
+        const ir = () => abrir(p.ean, p.name, p.img, volver);
+        c.addEventListener('click', ir); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
+        zona.appendChild(c);
+      });
+      zona.appendChild(el('div', 'tch-n', 'Precio de hoy de cada producto en ' + nom(k) + ' y su precio más bajo en esa misma tienda en los últimos ' + DIAS + ' días, con la oferta aplicada, por la cantidad de tu lista. Tocá un producto para ver su gráfico.'));
+    };
+    tiendas.forEach(t => { const b = el('button', 'tcb-chip', nom(t.k)); b.type = 'button'; b.dataset.k = t.k; b.addEventListener('click', () => mostrar(t.k)); chips.appendChild(b); });
+    mostrar(tiendas[0].k);
   }
 
   // ---------- Explicación en palabras (y en voz alta) de lo que pasó con el precio ----------
