@@ -121,6 +121,23 @@
   .tcb-av b{display:block;color:#A35F00;font-size:14.5px;margin-bottom:2px}
   .tcb-chip small{font-size:11.5px;font-weight:700;opacity:.7}
   .tcb-suc{display:inline-block;padding:1px 7px;border-radius:8px;background:#E6F0FF;color:#1D4ED8;font-size:11.5px;font-weight:800;white-space:nowrap}
+  .tcs-lbl{font-size:12.5px;font-weight:800;color:var(--muted,#777);margin:12px 2px 0}
+  .tct-par{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 6px;align-items:start}
+  .tct{background:#fff;color:#1b2140;border-radius:6px;padding:12px 9px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+    box-shadow:0 2px 0 rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.10);border-top:5px solid #9C95A6;position:relative;min-width:0}
+  .tct.sc{border-top-color:#7CB342;background:#FBFFF5}
+  .tct::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:radial-gradient(circle at 5px -1px,transparent 5px,#fff 5.5px) 0 0/10px 6px repeat-x}
+  .tct.sc::after{background:radial-gradient(circle at 5px -1px,transparent 5px,#FBFFF5 5.5px) 0 0/10px 6px repeat-x}
+  .tct-h{font-family:inherit;font-weight:900;font-size:13px;text-align:center;text-transform:uppercase;letter-spacing:.03em}
+  .tct.sc .tct-h{color:#3F7A12}
+  .tct-sub{text-align:center;font-size:10.5px;color:#777;margin:2px 0 8px;padding-bottom:7px;border-bottom:1.5px dashed #ccc}
+  .tct-l{display:grid;gap:1px;padding:4px 0;line-height:1.25;border-bottom:1px dotted #e3e3e3}
+  .tct-l.mas{display:none}.tct-par.todo .tct-l.mas{display:grid}
+  .tct-n{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:10.5px;color:#555}
+  .tct-p{white-space:nowrap;font-weight:800;text-align:right;font-size:12px}.tct-p small{font-size:9.5px;font-weight:800;color:#3F7A12}
+  .tct-t{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:8px;padding-top:7px;border-top:1.5px dashed #ccc;font-size:11px;font-weight:800}
+  .tct-t b{font-size:15px;font-weight:900}.tct.sc .tct-t b{color:#3F7A12}
+  .tct-mas{appearance:none;display:block;margin:10px auto 0;font:inherit;font-size:13px;font-weight:800;cursor:pointer;background:none;border:0;color:var(--grape,#E2367F)}
   .tcb-chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 2px}
   .tcb-chip{appearance:none;font:inherit;cursor:pointer;font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:999px;color:var(--ink,#1b2140);
     background:var(--card,#fff);border:2px solid color-mix(in srgb,var(--grape,#FF2E7E) 16%,var(--line,#eee));border-bottom-width:4px}
@@ -598,6 +615,131 @@
     mostrar(tiendas[0].k);
   }
 
+
+  // ---------- Simulación: compra habitual (todo un mismo día) vs Super Cart (cada producto en su mejor día) ----------
+  const DSEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'], DCORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const diaSem = d => new Date(d * 864e5).getUTCDay();
+  async function simular(items, titulo){
+    cerrar();
+    const prods = [], vistos = new Set();
+    (items || []).forEach(it => { const e = String(it.ean || '').replace(/\D/g, ''); if (/^\d{6,14}$/.test(e) && !vistos.has(e)) { vistos.add(e); prods.push({ ean: e, name: it.name || it.nombre || 'Producto', img: it.img || it.imagen || '', qty: Math.max(1, parseInt(it.qty || it.cantidad, 10) || 1) }); } });
+    const ov = el('div', 'tch-ov'), m = el('div', 'tch-m'); m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    const x = el('button', 'tch-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', cerrar);
+    const hd = el('div'); hd.style.paddingRight = '40px';
+    hd.append(el('div', 'tch-t', '🧾 Simulá tu compra'), el('div', 'tch-s', (titulo ? titulo + ' · ' : '') + 'con precios reales de los últimos días'));
+    const cuerpo = el('div'); cuerpo.appendChild(el('div', 'tch-msg', 'Armando los tickets con los precios de cada día…'));
+    m.append(x, hd, cuerpo); ov.appendChild(m);
+    ov.addEventListener('click', e => { if (e.target === ov) cerrar(); });
+    document.addEventListener('keydown', esc);
+    document.body.appendChild(ov); abierto = ov;
+    const msg = t => { cuerpo.innerHTML = ''; cuerpo.appendChild(el('div', 'tch-msg', t)); };
+    if (!prods.length) return msg('Esta lista no tiene productos con código de barras.');
+    const sb = await sesion();
+    if (!sb) return msg('Ingresá a tu cuenta para ver la simulación.');
+    const desde = isoDe(dia(hoyIso()) - 34);
+    let online = [], sepa = [];
+    try {
+      online = await leerHistorial(sb, prods.map(p => p.ean), desde);
+      for (let i = 0; i < prods.length; i += 25) for (let off = 0; off < 20000; off += 1000) {
+        const { data, error } = await sb.from('sepa_historial').select('ean,cadena,fecha,precio,promo_precio,promo').in('ean', prods.slice(i, i + 25).map(p => p.ean)).gte('fecha', desde).order('fecha').range(off, off + 999);
+        if (error) break;
+        sepa.push(...(data || []).filter(r => !FUERA.has(r.cadena)));
+        if (!data || data.length < 1000) break;
+      }
+    } catch (e) { if (abierto === ov) msg('No se pudo leer el historial. Probá de nuevo en un rato.'); return; }
+    if (abierto !== ov) return;
+    // Precio de cada producto, en cada tienda, cada día: el más bajo entre el online y el de sucursal (SEPA) de ese día
+    const hoyD = dia(hoyIso()), P = new Map();   // ean -> tienda -> Map(día -> { p, of, suc, promo })
+    const poner = (ean, k, d, p, of, suc, promo) => {
+      if (!(p > 0) || d > hoyD) return;
+      const a = P.get(ean) || P.set(ean, new Map()).get(ean), b = a.get(k) || a.set(k, new Map()).get(k), y = b.get(d);
+      if (!y || p < y.p - 0.5) b.set(d, { p, of, suc, promo });
+    };
+    online.forEach(r => {
+      const of = r.precio_promo && r.precio_promo < r.precio - 0.5, p = of ? r.precio_promo : r.precio;
+      for (let d = Math.max(dia(r.fecha), dia(desde)); d <= Math.min(dia(r.hasta), hoyD); d++) poner(r.ean, r.super, d, p, of, false, of ? r.promo : '');
+    });
+    sepa.forEach(r => {
+      const of = r.promo_precio && r.promo_precio < (r.precio || Infinity) - 0.5;
+      poner(r.ean, r.cadena, dia(r.fecha), of ? r.promo_precio : r.precio, of, true, of ? r.promo : '');
+    });
+    // Semanas completas con datos, contando hacia atrás desde hoy (hasta 4)
+    let d0 = Infinity; P.forEach(a => a.forEach(b => b.forEach((_, d) => { if (d < d0) d0 = d; })));
+    const semanas = []; for (let fin = hoyD; fin - 6 >= d0 && semanas.length < 4; fin -= 7) semanas.unshift({ a: fin - 6, b: fin });
+    if (!semanas.length) return msg('Todavía no hay una semana completa de precios para estos productos. En unos días vas a poder ver la simulación.');
+    const tiendas = {}; P.forEach(a => a.forEach((b, k) => { tiendas[k] = (tiendas[k] || 0) + 1; }));
+    const orden = Object.keys(tiendas).sort((p, q) => tiendas[q] - tiendas[p]);
+    if (!orden.length) return msg('Todavía no hay precios guardados de estos productos.');
+    let tienda = orden[0], habitual = 6;   // sábado
+    cuerpo.innerHTML = '';
+    const chipsT = el('div', 'tcb-chips'), chipsD = el('div', 'tcb-chips'), zona = el('div');
+    cuerpo.append(el('div', 'tcs-lbl', '¿Dónde comprás?'), chipsT, el('div', 'tcs-lbl', '¿Qué día hacés la compra?'), chipsD, zona);
+    orden.forEach(k => { const b = el('button', 'tcb-chip', nom(k)); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', () => { tienda = k; pintar(); }); chipsT.appendChild(b); });
+    [1, 2, 3, 4, 5, 6, 0].forEach(i => { const b = el('button', 'tcb-chip', DSEM[i].slice(0, 3)); b.type = 'button'; b.dataset.d = i; b.addEventListener('click', () => { habitual = i; pintar(); }); chipsD.appendChild(b); });
+    const pintar = () => {
+      [...chipsT.children].forEach(b => b.classList.toggle('on', b.dataset.k === tienda));
+      [...chipsD.children].forEach(b => b.classList.toggle('on', +b.dataset.d === habitual));
+      let totA = 0, totB = 0; const lineas = new Map(), mejorDia = [0, 0, 0, 0, 0, 0, 0];
+      semanas.forEach(s => {
+        const dH = s.a + ((habitual - diaSem(s.a) + 7) % 7);   // el día habitual de esa semana
+        prods.forEach(p => {
+          const b = P.get(p.ean) && P.get(p.ean).get(tienda); if (!b) return;
+          // Habitual: el precio de ese día (si ese día no se registró, el más cercano de la semana)
+          let hA = null; for (let dd = 0; dd <= 6 && !hA; dd++) hA = b.get(dH - dd) && dH - dd >= s.a ? b.get(dH - dd) : (b.get(dH + dd) && dH + dd <= s.b ? b.get(dH + dd) : null);
+          if (!hA) return;
+          // Super Cart: el día más barato de esa semana
+          let hB = null, dB = null; for (let d = s.a; d <= s.b; d++) { const y = b.get(d); if (y && (!hB || y.p < hB.p - 0.5)) { hB = y; dB = d; } }
+          totA += hA.p * p.qty; totB += hB.p * p.qty;
+          if (hB.p < hA.p - 0.5) mejorDia[diaSem(dB)]++;
+          const L = lineas.get(p.ean) || lineas.set(p.ean, { p, a: 0, b: 0, dB, hB, n: 0 }).get(p.ean);
+          L.a += hA.p * p.qty; L.b += hB.p * p.qty; L.n++; if (hB.p * p.qty <= L.b / L.n + 0.5) { L.dB = dB; L.hB = hB; }
+        });
+      });
+      zona.innerHTML = '';
+      if (!lineas.size) { zona.appendChild(el('div', 'tch-msg', 'No hay precios de estos productos en ' + nom(tienda) + ' en esas semanas.')); return; }
+      const nS = semanas.length, ah = totA - totB, pc = totA ? Math.round(ah / totA * 100) : 0;
+      const periodo = nS === 1 ? 'la semana del ' + ddmm(isoDe(semanas[0].a)) + ' al ' + ddmm(isoDe(semanas[0].b)) : 'las últimas ' + nS + ' semanas (' + ddmm(isoDe(semanas[0].a)) + ' al ' + ddmm(isoDe(semanas[nS - 1].b)) + ')';
+      const card = el('div', 'tcb-card');
+      card.appendChild(el('div', 'tcb-t', 'Tu compra en ' + nom(tienda) + ', ' + periodo));
+      const tot = el('div', 'tcb-tot'); tot.textContent = ah > 0.5 ? fmt(ah / nS) : fmt(0); card.appendChild(tot);
+      card.appendChild(el('div', 'tcb-r', ah > 0.5 ? 'menos por semana, comprando cada producto el día que estuvo más barato' : 'Esa semana no hubo diferencias entre días'));
+      if (ah > 0.5) {
+        const r2 = el('div', 'tcb-ah'); r2.textContent = 'En un año: ' + fmt(ah / nS * 52) + ' (' + pc + '%)'; card.appendChild(r2);
+        const top = mejorDia.map((n, i) => [i, n]).sort((p, q) => q[1] - p[1])[0];
+        if (top[1]) { const r3 = el('div', 'tcb-r'); r3.append('El día que más productos estuvieron más baratos: ', el('b', '', DSEM[top[0]] + ' (' + top[1] + ')')); card.appendChild(r3); }
+      }
+      card.appendChild(el('div', 'tch-s', lineas.size + ' de ' + prods.length + ' productos con precio en ' + nom(tienda) + ' · con sus cantidades'));
+      zona.appendChild(card);
+      // Los dos tickets
+      const ls = [...lineas.values()].sort((p, q) => (q.a - q.b) - (p.a - p.b));
+      const tks = el('div', 'tct-par');
+      const ticket = (cls, tit, sub, val, fila) => {
+        const t = el('div', 'tct ' + cls);
+        t.append(el('div', 'tct-h', tit), el('div', 'tct-sub', sub));
+        const cuerpoT = el('div', 'tct-ls');
+        ls.forEach((L, i) => { const f = el('div', 'tct-l' + (i >= 8 ? ' mas' : '')); f.append(el('span', 'tct-n', (L.p.qty > 1 ? L.p.qty + '× ' : '') + L.p.name)); fila(f, L); cuerpoT.appendChild(f); });
+        t.appendChild(cuerpoT);
+        const tt = el('div', 'tct-t'); tt.append(el('span', '', nS > 1 ? 'TOTAL x semana' : 'TOTAL'), el('b', '', fmt(val / nS))); t.appendChild(tt);
+        return t;
+      };
+      tks.append(
+        ticket('hab', 'Compra habitual', 'Todo el ' + DSEM[habitual].toLowerCase() + ' en ' + nom(tienda), totA, (f, L) => f.append(el('span', 'tct-p', fmt(L.a / L.n)))),
+        ticket('sc', 'Con Super Cart', 'Cada producto en su mejor día', totB, (f, L) => {
+          const p = el('span', 'tct-p', fmt(L.b / L.n));
+          if (L.b < L.a - 0.5) p.appendChild(el('small', '', ' ' + DCORTO[diaSem(L.dB)] + (L.hB.suc ? ' 🏬' : '')));
+          f.appendChild(p);
+        }));
+      zona.appendChild(tks);
+      if (ls.length > 8) {
+        const mas = el('button', 'tct-mas', 'Ver los ' + ls.length + ' productos'); mas.type = 'button';
+        mas.addEventListener('click', () => { const ab = tks.classList.toggle('todo'); mas.textContent = ab ? 'Ver menos' : 'Ver los ' + ls.length + ' productos'; });
+        zona.appendChild(mas);
+      }
+      zona.appendChild(el('div', 'tch-n', 'Precios reales de ' + nom(tienda) + ' de cada día: online y, cuando fue más bajo, el informado por la cadena a Precios Claros (🏬 sucursal). Compra habitual: todo el mismo día de la semana. Super Cart: cada producto el día de esa semana en que estuvo más barato. Los tickets están ordenados por la diferencia.' + (nS < 4 ? ' Por ahora hay ' + nS + (nS === 1 ? ' semana' : ' semanas') + ' de historial: se va a ir completando hasta 4.' : '')));
+    };
+    pintar();
+  }
+
   // ---------- Explicación en palabras (y en voz alta) de lo que pasó con el precio ----------
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const fechaL = iso => +iso.slice(8, 10) + ' de ' + MESES[+iso.slice(5, 7) - 1];
@@ -713,7 +855,7 @@
     if (await sesion()) { clearInterval(pendiente); sessionStorage.removeItem('tc-hist'); abrir(p.ean, p.n || 'Producto'); }
   }, 1000);
 
-  window.tcHistorial = { boton, abrir, cerrar, mejores, todosBajos, COPA };
+  window.tcHistorial = { boton, abrir, cerrar, mejores, todosBajos, simular, COPA };
   // Botón "Mejores precios" de las apps: la copa dorada en lugar del ícono de línea
   const pintarCopa = () => { document.querySelectorAll('.mejores-btn:not(.bajos-btn)').forEach(b => { const v = b.querySelector('svg:not(.copa)'); if (v) v.outerHTML = COPA; }); document.querySelectorAll('.bajos-btn').forEach(b => { const v = b.querySelector('svg:not(.copa)'); if (v) v.outerHTML = BAJA; }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pintarCopa); else pintarCopa();
