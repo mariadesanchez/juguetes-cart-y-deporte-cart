@@ -1171,6 +1171,11 @@
   <section class="card" id="acctIn" data-view="cuenta" data-off="1">
     <div class="ss-me"><img id="meImg" alt="" referrerpolicy="no-referrer"><div><b id="meName"></b><div class="hint" id="meEmail" style="margin:0"></div></div></div>
     <label class="ss-opt"><input type="checkbox" id="avisosOn"><span><b>Recibir el mail diario</b><small id="avisosTxt">Llega a tu Gmail todas las mañanas, entre las 9 y las 10.</small></span></label>
+    <div id="ppalBox" hidden>
+      <div class="ss-lbl">Mi tienda principal</div>
+      <p class="hint" style="margin:2px 0 0">"Siempre los mejores precios" arranca por esta tienda. Las demás aparecen para comparar.</p>
+      <div class="ss-supers" id="ppalSel"></div>
+    </div>
     <div id="modoBox">
       <div class="ss-lbl">¿Qué mail querés recibir?</div>
       <label class="ss-opt"><input type="radio" name="modo" value="resumen"><span><b>Resumen diario</b><small>Todos los días, los precios de los productos de todas tus listas. Arriba, lo que está en oferta con foto y descuento.</small></span></label>
@@ -4476,11 +4481,16 @@
     else mensaje('No se pudo ingresar', 'Hubo un problema al ingresar. Probá de nuevo en un rato.');
     return true;
   }
+  let tienePpal = false;
   async function cargarCuenta(){
     // Preferencias del mail de Juguetes e Indumentaria Cart: tabla jyd_perfiles (la primera vez se crea la fila)
     let { data: pf } = await sb.from('jyd_perfiles').select('avisos,modo,supers').eq('id', user.id).maybeSingle();
     if (!pf) { const r = await sb.from('jyd_perfiles').insert({ id: user.id }).select('avisos,modo,supers').maybeSingle(); pf = r.data; }
     perfil = pf || { email: user.email, avisos: true, modo: 'resumen' };
+    // Tienda principal (columna tienda_principal; si no existe todavía, no se muestra la opción)
+    const pp = await sb.from('jyd_perfiles').select('tienda_principal').eq('id', user.id).maybeSingle();
+    tienePpal = !pp.error; perfil.tienda_principal = (pp.data && pp.data.tienda_principal) || '';
+    window.tcSuperPrincipal = perfil.tienda_principal || undefined;
     const ad = await sb.rpc('es_admin'); esAdmin = !ad.error && ad.data === true; renderAdminBtns();
     await traerListas();
     if (!store.get('sale-bienvenida-' + user.id, false)) {
@@ -4710,6 +4720,19 @@
     $('avisosOn').checked = !!p.avisos;
     $('avisosTxt').textContent = p.avisos ? `Llega a ${user.email} todas las mañanas, entre las 9 y las 10.` : 'Desactivado: no te mandamos ningún mail.';
     $('modoBox').hidden = !p.avisos;
+    $('ppalBox').hidden = !tienePpal;
+    if (tienePpal && !$('ppalSel').children.length) {
+      [['', 'Automática']].concat(SUPERS_MAIL.map(k => [k, nomT(k)])).forEach(([v, t]) => {
+        const lb = document.createElement('label'), in_ = document.createElement('input'), sp = document.createElement('span');
+        in_.type = 'radio'; in_.name = 'tiendaPpal'; in_.value = v; sp.textContent = t; lb.append(in_, sp); $('ppalSel').appendChild(lb);
+        in_.addEventListener('change', () => {
+          if (!in_.checked) return;
+          window.tcSuperPrincipal = v || undefined;
+          guardarPerfil({ tienda_principal: v || null }, v ? 'Listo: tu tienda principal es ' + t : 'Listo: arranca por la tienda con más productos de tu lista');
+        });
+      });
+    }
+    document.querySelectorAll('input[name="tiendaPpal"]').forEach(x => { x.checked = x.value === (p.tienda_principal || ''); });
     document.querySelectorAll('input[name="modo"]').forEach(r => { r.checked = r.value === (p.modo || 'resumen'); });
     // Tiendas del resumen diario
     const supOk = Array.isArray(p.supers) ? p.supers.filter(s => SUPERS_MAIL.includes(s)) : [];
