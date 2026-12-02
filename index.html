@@ -600,11 +600,13 @@
   .ln-sec{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px;padding-top:10px;border-top:1px dashed var(--line)}
   .ln-sec.on{color:var(--price-hot);border-top:0;padding-top:0;margin-top:8px}
   .ln-sec.off{color:var(--muted)}
+  .ln-mej{grid-area:m;margin:2px 0;padding:7px 10px;border-radius:10px;background:#FFF4E0;border:1px solid #F2C98A;color:#7A4500;font-size:13px;line-height:1.4}
+  .ln-mej[hidden]{display:none}
   .ln-of{grid-area:o;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--price-hot);font-weight:700;font-size:13px;line-height:1.3}
   .ln-of span{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;flex:1}
   .ln-of button{flex:none;border:0;border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;color:#fff;background:var(--price-hot);cursor:pointer}
   /* Cada producto del carrito, en tarjeta como en el mail: foto grande, precio en botón, cantidad, oferta y las otras tiendas */
-  .opt .grp .ln.lc{grid-template-columns:92px 1fr;grid-template-areas:"img n" "img p" "img r" "img s" "img o" "c c";align-items:start;gap:6px 14px;background:var(--card);border:2px solid color-mix(in srgb, var(--grape) 16%, var(--line));border-bottom-width:5px;border-radius:18px;padding:12px;margin:10px 0}
+  .opt .grp .ln.lc{grid-template-columns:92px 1fr;grid-template-areas:"img n" "img p" "img r" "img s" "img o" "img m" "c c";align-items:start;gap:6px 14px;background:var(--card);border:2px solid color-mix(in srgb, var(--grape) 16%, var(--line));border-bottom-width:5px;border-radius:18px;padding:12px;margin:10px 0}
   .opt .grp .ln.lc .pthumb{width:92px;height:92px;border-radius:14px;align-self:start}
   .opt .grp .ln.lc .lnn{font-size:15.5px;line-height:1.3;white-space:normal;overflow:visible}
   .opt .grp .ln.lc .lnn a{white-space:normal}
@@ -1017,7 +1019,7 @@
       <div class="lhead-b"><button type="button" class="btn lshare-btn" id="lShareBtn" aria-label="Compartir esta lista"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Compartir</button>
       <button type="button" class="btn btn-ghost lmenu-btn" id="lMenuBtn" aria-expanded="false" aria-controls="lMenu">Mis listas</button></div>
     </div>
-    <button type="button" class="mejores-btn" id="bMejores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Mejores precios</button><button type="button" class="mejores-btn bajos-btn" id="bBajos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Todos Precios más Bajos</button><button type="button" class="mejores-btn bajos-btn simular-btn" id="bSimular"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Simulá tu compra</button>
+    <button type="button" class="mejores-btn" id="bMejores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Siempre los mejores precios</button>
     <div class="lmenu" id="lMenu" hidden>
       <label for="bList">Cambiar de lista</label>
       <select id="bList"></select>
@@ -3169,6 +3171,8 @@
               ln.appendChild(c);
             }
           }
+          // En los últimos 30 días estuvo al menos 10% más barato en oferta en esta tienda: que el usuario decida si espera
+          if (k in SUPERS) avisoPasada(k, x.p.ean || x.it.ean, x.p.precio_promo && x.p.precio_promo < x.p.precio - 0.5 ? x.p.precio_promo : x.u, x.it.qty, ln);
           if (window.tcHistorial) { const hb = tcHistorial.boton(x.p.ean || x.it.ean, x.p.nombre || x.it.name, x.p.imagen || x.it.img); if (hb.classList) hb.classList.add('tch-ln'); ln.appendChild(hb); }
           d.appendChild(ln);
         });
@@ -3494,6 +3498,44 @@
       box.appendChild(b);
     });
   }
+  // ---------- Comparar precios: "Ojo: del 20/11 al 24/11 estuvo a $X" (mejor oferta YA TERMINADA de los últimos 30 días, >= 10% más barata) ----------
+  const pasadaMejor = new Map(), pasadaPend = new Map(); let pasadaT = null;
+  function avisoPasada(k, ean, hoyU, qty, ln){
+    if (!/^\d{6,14}$/.test(String(ean || '')) || !(hoyU > 0)) return;
+    const div = document.createElement('div'); div.className = 'ln-mej'; div.hidden = true; ln.appendChild(div);
+    const key = k + '|' + ean, pintar = () => {
+      const r = pasadaMejor.get(key); if (!r || !(r.precio_promo <= hoyU * 0.9)) return;
+      const pr = String(r.promo || '').split(' · ')[0].trim().slice(0, 24), pc = r.precio > r.precio_promo ? Math.round((1 - r.precio_promo / r.precio) * 100) : 0;
+      const b1 = document.createElement('b'), b2 = document.createElement('b'); b1.textContent = 'Ojo:'; b2.textContent = fmt(Math.round(r.precio_promo));
+      div.append('⏳ ', b1, ' del ' + ddmm(r.fecha) + ' al ' + ddmm(r.hasta) + ' estuvo a ', b2, ' en ' + nomT(k)
+        + (pr && !/^\s*\d+\s*%/.test(pr) ? ' (' + pr + ')' : pc ? ' (' + pc + '% off)' : '') + '. Si no lo necesitás ya, podés esperar a que vuelva y ahorrar ' + fmt(Math.round((hoyU - r.precio_promo) * qty)) + '.');
+      div.hidden = false;
+    };
+    if (pasadaMejor.has(key)) return pintar();
+    if (!pasadaPend.has(key)) pasadaPend.set(key, []);
+    pasadaPend.get(key).push(pintar);
+    clearTimeout(pasadaT); pasadaT = setTimeout(traerPasadas, 300);
+  }
+  async function traerPasadas(){
+    if (!sb || !pasadaPend.size) return;
+    const pend = new Map(pasadaPend); pasadaPend.clear();
+    const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), desde = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    const porK = new Map(); [...pend.keys()].forEach(key => { const [k, e] = key.split('|'); if (!porK.has(k)) porK.set(k, []); porK.get(k).push(e); });
+    try {
+      for (const [k, eans] of porK) for (let i = 0; i < eans.length; i += 80) {
+        const r = await sb.from('historial_precios').select('ean,fecha,hasta,precio,precio_promo,promo').eq('super', k).in('ean', eans.slice(i, i + 80))
+          .gte('hasta', desde).lt('hasta', hoy).not('precio_promo', 'is', null).limit(5000);
+        if (r.error) throw r.error;
+        eans.slice(i, i + 80).forEach(e => { if (!pasadaMejor.has(k + '|' + e)) pasadaMejor.set(k + '|' + e, null); });
+        r.data.forEach(f => {
+          if (!(Number(f.precio_promo) < Number(f.precio) - 0.5)) return;
+          const key = k + '|' + f.ean, m = pasadaMejor.get(key);
+          if (!m || Number(f.precio_promo) < m.precio_promo) pasadaMejor.set(key, { fecha: f.fecha, hasta: f.hasta, precio: Number(f.precio), precio_promo: Number(f.precio_promo), promo: f.promo || '' });
+        });
+      }
+    } catch (e) { console.warn('ofertas pasadas', e); return; }
+    pend.forEach(fs => fs.forEach(f => f()));
+  }
   // ---------- "¿compro hoy o espero?": precio más bajo que vimos de cada producto (historial diario en Supabase) ----------
   const HIST_DIAS = 60;
   const histDatos = new Map(), histPend = new Set(), histInicio = new Map();
@@ -3798,14 +3840,6 @@
   document.getElementById('bMejores').addEventListener('click', () => {
     const l = ensureList();
     if (window.tcHistorial) tcHistorial.mejores(l.items, l.name);
-  });
-  document.getElementById('bBajos').addEventListener('click', () => {
-    const l = ensureList();
-    if (window.tcHistorial) tcHistorial.todosBajos(l.items, l.name);
-  });
-  document.getElementById('bSimular').addEventListener('click', () => {
-    const l = ensureList();
-    if (window.tcHistorial) tcHistorial.simular(l.items, l.name);
   });
   function renderBuilder(){
     const l = ensureList();
