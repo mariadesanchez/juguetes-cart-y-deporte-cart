@@ -4048,6 +4048,23 @@
     const l = { id: uid(), name, items }; lists.unshift(l); saveLists(); bListId = l.id; toast('Lista importada: ' + name);
     return l;
   }
+  // Link del mail "🛍️ Llevar N en mi lista ›" (?llevar=<código>&n=N): sube la cantidad de ese producto a N en las listas que lo tienen
+  function llevarDesdeMail(){
+    let sp; try { sp = new URLSearchParams(location.search); } catch(_) { return; }
+    const ean = String(sp.get('llevar') || '').replace(/\D/g, ''), n = Math.min(99, Math.max(1, parseInt(sp.get('n'), 10) || 0));
+    if (!/^\d{6,14}$/.test(ean) || n < 2) return;
+    history.replaceState(null, '', location.pathname);
+    let intentos = 0;
+    const aplicar = () => {
+      const con = lists.filter(l => (l.items || []).some(i => String(i.ean) === ean));
+      if (!con.length) { if (++intentos < 30) return setTimeout(aplicar, 1000); toast('No encontramos ese producto en tus listas'); return; }
+      let nombre = '';
+      con.forEach(l => l.items.forEach(i => { if (String(i.ean) === ean) { nombre = nombre || i.name; if ((+i.qty || 1) < n) i.qty = n; } }));
+      saveLists(); renderLists();
+      toast('Listo: llevás ' + n + ' de ' + String(nombre || 'ese producto').slice(0, 40) + ' para aprovechar la promo');
+    };
+    aplicar();
+  }
   function importFromUrl(){
     let sp; try { sp = new URLSearchParams(location.search); } catch(_) { return; }
     const short = sp.get('l'), old = sp.get('lista');
@@ -4853,6 +4870,7 @@
   importarDeSuperCart();
   showView((location.hash || '#inicio').slice(1).split('&')[0], { keepScroll: true });
   importFromUrl();
+  llevarDesdeMail();
   initSupabase().then(() => { convertirListaVieja(); return errorDeIngreso() || handleLinks(); });
 })();
 </script>
