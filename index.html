@@ -4061,6 +4061,7 @@
       let nombre = '';
       con.forEach(l => l.items.forEach(i => { if (String(i.ean) === ean) { nombre = nombre || i.name; if ((+i.qty || 1) < n) i.qty = n; } }));
       saveLists(); renderLists();
+      bListId = con[0].id; openBuilder();   // abre la lista donde está el producto
       toast('Listo: llevás ' + n + ' de ' + String(nombre || 'ese producto').slice(0, 40) + ' para aprovechar la promo');
     };
     aplicar();
