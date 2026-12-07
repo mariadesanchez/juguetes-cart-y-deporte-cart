@@ -3217,11 +3217,7 @@
           ln.innerHTML = '<span></span>';
           ln.children[0].textContent = 'Ahorrás ' + fmt(baseInicial.total - comboTotal) + ' frente a comprar todo en ' + nomT(baseInicial.k) + ' (' + fmt(baseInicial.total) + ').';
         }
-        const vb = document.createElement('button'); vb.type = 'button'; vb.className = 'ahorro-btn';
-        vb.textContent = 'Mis ahorros';
-        vb.addEventListener('click', () => verAhorro(baseInicial));
-        ln.appendChild(vb);
-        if (rs) rs.appendChild(ln);
+        if (rs && ln.children.length) rs.appendChild(ln);   // sin el botón "Mis ahorros" (oculto, igual que en Super Cart)
       }
       function verAhorro(baseSel){
         const cont = document.createElement('div');
@@ -3548,6 +3544,7 @@
   const superDe = it => { const n = it.sup || ''; return Object.keys(SUPERS).find(k => SUPERS[k] === n) || ''; };
   const ddmm = iso => { const [y, m, d] = String(iso).split('-'); return d + '/' + m; };
   function lineaHistorial(it, sp){
+    return;   // "▼ Precio más bajo desde el …": oculto por ahora (igual que en Super Cart)
     const k = superDe(it); if (!it.ean || !k || !itemUnit(it)) return;
     const key = k + '|' + it.ean;
     if (!histDatos.has(key)) { if (!histPend.has(key)) { histPend.add(key); clearTimeout(histT); histT = setTimeout(traerHistorial, 400); } return; }
